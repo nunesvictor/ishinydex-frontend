@@ -677,6 +677,17 @@ erro (o `frameBuilder` do `Image` recebe `frame == null` até o primeiro
 quadro). Um sprite que já está na memória chega no primeiro quadro, sem
 piscar.
 
+**Nova tentativa ao voltar ao app (#438).** A box que já está aberta não
+"aparece de novo" sozinha: as Pokébolas ficavam até trocar de box. Agora o
+`errorBuilder` do `PokemonSprite` devolve a Pokébola dentro de um widget com
+um `AppLifecycleListener` (o mesmo aviso do sync). Quando o app volta ao
+primeiro plano (ex.: desligar o modo avião na Central de Controle), ele
+avisa o `PokemonSprite`, que troca a `key` do `Image`. **Uma `key` nova faz o
+Flutter jogar fora o `State` antigo e criar outro**, e o `Image` novo pede a
+imagem de novo; como a falha saiu do `imageCache`, o pedido vai à rede. Só os
+sprites que falharam têm o listener. O limite: com a rede voltando sem o app
+sair da tela, continua sendo preciso trocar de box.
+
 **Pré-carregamento (#406).** Antes de aparecer, toda imagem passa por duas
 etapas: baixar e **decodificar** (transformar o PNG em pixels que a GPU
 desenha). O resultado fica no `imageCache` do Flutter, indexado pelo
