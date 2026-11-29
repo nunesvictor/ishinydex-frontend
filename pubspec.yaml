@@ -52,6 +52,9 @@ flutter:
   # Gera as traduções (l10n.yaml) a cada pub get, build e run.
   generate: true
   assets:
+    # O catálogo embarcado do app nativo (#440): no git, só o .gitkeep; o
+    # build do .ipa copia os arquivos para cá (ver catalog_loader.dart).
+    - assets/catalog/
     - assets/game_icons/
     - assets/icons/
     - assets/origin_marks/

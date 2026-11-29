@@ -8,6 +8,7 @@ class Env {
   const Env({
     this.appVersion = 'dev',
     this.catalogUrl,
+    this.embeddedCatalog = false,
     this.spritesBaseUrl = defaultSpritesBaseUrl,
     this.localData = false,
     this.dropboxAppKey,
@@ -30,6 +31,9 @@ class Env {
       const String.fromEnvironment('CATALOG_URL'),
       base ?? Uri.base,
     ),
+    // Como no LOCAL_DATA: sem --dart-define, o lint acha redundante.
+    // ignore: avoid_redundant_argument_values
+    embeddedCatalog: const bool.fromEnvironment('EMBEDDED_CATALOG'),
     // Mesmo caso do APP_VERSION: sem --dart-define, o lint acha redundante.
     // ignore: avoid_redundant_argument_values
     spritesBaseUrl: const String.fromEnvironment(
@@ -57,6 +61,13 @@ class Env {
   /// Pacote do catálogo (`catalog.json`); com ele, a demonstração usa os
   /// dados de referência reais. Relativo à página.
   final String? catalogUrl;
+
+  /// O catálogo e os golpes vêm dentro do app (`EMBEDDED_CATALOG`), nos
+  /// assets de `assets/catalog/`, e não da rede (#440). Só o build do app
+  /// nativo liga: lá não há service worker para guardar os arquivos, e cada
+  /// `.ipa` sai com o catálogo da própria versão. Com ele, o [catalogUrl] é
+  /// ignorado.
+  final bool embeddedCatalog;
 
   /// Base dos caminhos de sprite do catálogo.
   final String spritesBaseUrl;

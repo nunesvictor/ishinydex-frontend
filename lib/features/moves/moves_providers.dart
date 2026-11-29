@@ -5,20 +5,27 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ishinydex/core/config/env.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
+import 'package:ishinydex/features/catalog/catalog_providers.dart';
 import 'package:ishinydex/features/moves/data/moves_source.dart';
 import 'package:ishinydex/features/moves/domain/moves_data.dart';
 
 /// O `Dio` do download dos golpes.
 final movesDioProvider = Provider<Dio>((ref) => Dio());
 
-/// De onde baixar os golpes: o `movesFile` do catálogo, ao lado do
-/// `catalog.json`. `null` sem o arquivo (catálogo antigo, ou a demonstração
-/// sem catálogo): a aba diz que não há golpes.
+/// De onde vêm os golpes: o `movesFile` do catálogo, dos assets do app com
+/// o catálogo embarcado (#440) ou baixado de ao lado do `catalog.json`.
+/// `null` sem o arquivo (catálogo antigo, ou a demonstração sem catálogo): a
+/// aba diz que não há golpes.
 final movesSourceProvider = Provider<MovesSource?>((ref) {
-  final catalogUrl = ref.watch(envProvider).catalogUrl;
+  final env = ref.watch(envProvider);
   final file = ref.watch(fakeBackendProvider).catalog?.movesFile;
-  if (catalogUrl == null || file == null) return null;
-  return MovesSource(
+  if (file == null) return null;
+  if (env.embeddedCatalog) {
+    return EmbeddedMovesSource(ref.watch(assetTextProvider), file);
+  }
+  final catalogUrl = env.catalogUrl;
+  if (catalogUrl == null) return null;
+  return NetworkMovesSource(
     ref.watch(movesDioProvider),
     Uri.parse(catalogUrl).resolve(file).toString(),
   );
@@ -60,7 +67,7 @@ class MovesFailed extends MovesState {
   final bool offline;
 }
 
-/// Os golpes, baixados uma vez só, na primeira vez que a aba Golpes (ou a
+/// Os golpes, carregados uma vez só, na primeira vez que a aba Golpes (ou a
 /// busca) os pede, e guardados na memória enquanto o app está aberto. A
 /// inicialização nunca chama este provider.
 final movesProvider = NotifierProvider<MovesNotifier, MovesState>(
@@ -73,14 +80,18 @@ class MovesNotifier extends Notifier<MovesState> {
     final source = ref.watch(movesSourceProvider);
     if (source == null) return const MovesUnavailable();
     unawaited(Future.microtask(() => _load(source)));
-    return const MovesDownloading();
+    return _start(source);
   }
+
+  /// O primeiro estado: "Baixando" pela rede, "Preparando" dos assets.
+  static MovesState _start(MovesSource source) =>
+      source.downloads ? const MovesDownloading() : const MovesPreparing();
 
   /// Tenta de novo depois de uma falha.
   void retry() {
     final source = ref.read(movesSourceProvider);
     if (source == null || state is! MovesFailed) return;
-    state = const MovesDownloading();
+    state = _start(source);
     unawaited(_load(source));
   }
 

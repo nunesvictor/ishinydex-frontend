@@ -59,3 +59,6 @@ app.*.map.json
 
 # Variáveis locais (nunca versionar)
 .env
+
+# Catálogo embarcado: o build do .ipa copia os arquivos (#440)
+/assets/catalog/*.json

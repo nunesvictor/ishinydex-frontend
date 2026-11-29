@@ -8,7 +8,7 @@ O usuário está aprendendo Flutter: explique decisões e mantenha `docs/` atual
 - `flutter analyze` e `dart format lib test tool integration_test test_driver` — o CI verifica ambos
 - `flutter test --coverage && dart run tool/check_coverage.dart` — gate de 100% de linhas (exclui *.g.dart, *.freezed.dart, o l10n gerado e o main.dart)
 - `flutter run -d chrome` — demonstração (dados de exemplo em memória)
-- Modo local: `flutter run -d chrome --dart-define=LOCAL_DATA=true --dart-define=CATALOG_URL=<url do catalog.json>` (ex.: o `catalog/catalog.json` publicado no GitHub Pages, que libera CORS); sync com `--dart-define=DROPBOX_APP_KEY=<app key>`
+- Modo local: `flutter run -d chrome --dart-define=LOCAL_DATA=true --dart-define=CATALOG_URL=<url do catalog.json>` (ex.: o `catalog/catalog.json` publicado no GitHub Pages, que libera CORS); sync com `--dart-define=DROPBOX_APP_KEY=<app key>`; catálogo embarcado (app nativo, #440) com `--dart-define=EMBEDDED_CATALOG=true` e os arquivos em `assets/catalog/`
 - Publicação: só pelo repositório principal `ishinydex` (tag `v*` → GitHub Pages, `tool/build_pages.sh`)
 
 ## Convenções

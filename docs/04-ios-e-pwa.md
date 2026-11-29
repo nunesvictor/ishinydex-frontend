@@ -75,9 +75,7 @@ guarda cada arquivo do app na primeira vez que ele é usado, sem lista fixa:
 - o resto do site (`index.html`, `flutter_bootstrap.js`, manifesto,
   `catalog/catalog.json`): **rede primeiro**, com o cache de reserva, então
   uma versão nova chega assim que há internet. O app nativo, sem service
-  worker, faz o mesmo com o catálogo pelo `FileCatalogCache` (#427): espera a
-  rede por até 4 s, abre com o último catálogo guardado e guarda o novo
-  quando ele chega;
+  worker, não baixa o catálogo: ele vem dentro do app (#440, abaixo);
 - sprites: cache primeiro, num cache próprio que sobrevive às versões (no
   app nativo, que não tem service worker, o `DiskCachedImage` faz o mesmo
   papel: #425);
@@ -233,10 +231,22 @@ caminho pela plataforma (`kIsWeb`):
 | | PWA (navegador) | App nativo |
 | --- | --- | --- |
 | Sprites e balls | service worker | `DiskCachedImage`, na pasta de cache (#425) |
-| Catálogo | service worker (rede primeiro) | `FileCatalogCache`, na pasta de suporte (#427) |
+| Catálogo e golpes | service worker (rede primeiro; golpes num cache próprio) | dentro do app, nos assets de `assets/catalog/` (#440) |
 | Links externos | aba nova | navegador do sistema, pelo `url_launcher` (#429) |
 | Compartilhar o card | Web Share | folha do iOS, pelo `share_plus` (#428); no iPad, com a origem do balão |
 | Login do Dropbox | volta para a página | colar o código (#420) |
+
+**Catálogo embarcado (#440).** O build do `.ipa` (no repositório
+`ishinydex`) copia para `assets/catalog/` o `catalog.json` e o arquivo dos
+golpes da versão em `catalog.version` e passa
+`--dart-define=EMBEDDED_CATALOG=true`. Com ele, o app lê os dois por
+`rootBundle` (o pacote de assets do app), sem rede: abre e mostra os golpes
+sem internet desde a primeira vez, e o catálogo é sempre o da versão do app.
+Custa ~0,65 MB no `.ipa` (compactado) e ~7,3 MB instalado. Antes, o nativo
+baixava o catálogo (1,7 MB) a cada abertura, com uma cópia em disco de
+reserva (#427, apagada na primeira abertura da versão nova), e os golpes
+(5,6 MB) a cada vez que a aba Times abria. Um catálogo novo chega com a
+versão nova do app, como já acontecia: o catálogo só muda numa release.
 
 As escolhas de links e compartilhamento ficam em
 [external_actions.dart](../lib/core/platform/external_actions.dart).
