@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -47,6 +48,46 @@ void main() {
       );
       await tester.pump();
       expect(find.byIcon(Icons.catching_pokemon), findsOneWidget);
+    });
+
+    testWidgets('falhou: tenta de novo quando o app volta (#438)', (
+      tester,
+    ) async {
+      final previous = RemoteImageCache.instance;
+      addTearDown(() => RemoteImageCache.instance = previous);
+      var online = false;
+      var downloads = 0;
+      RemoteImageCache.instance = RemoteImageCache(
+        directory: () async => throw const FileSystemException('sem disco'),
+        download: (_) async {
+          downloads++;
+          if (!online) throw const SocketException('modo avião');
+          return _png;
+        },
+      );
+      await pumpWidgetApp(
+        tester,
+        const PokemonSprite(url: 'http://x/volta.png'),
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      expect(find.byIcon(Icons.catching_pokemon), findsOneWidget);
+      expect(downloads, 1);
+
+      // Ainda sem rede: falha de novo e continua esperando a próxima volta.
+      await _resume(tester);
+      expect(downloads, 2);
+      expect(find.byIcon(Icons.catching_pokemon), findsOneWidget);
+
+      online = true;
+      await _resume(tester);
+      expect(downloads, 3);
+      expect(find.byIcon(Icons.catching_pokemon), findsNothing);
+      expect(find.byType(RawImage), findsOneWidget);
+
+      // Carregado: voltar ao app não baixa de novo.
+      await _resume(tester);
+      expect(downloads, 3);
     });
 
     testWidgets(
@@ -219,4 +260,29 @@ void main() {
       expect(result, false);
     });
   });
+}
+
+/// Um PNG de 1×1 transparente.
+final _png = Uint8List.fromList(
+  base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  ),
+);
+
+/// O app sai e volta ao primeiro plano (o `onResume`), e a imagem carrega.
+Future<void> _resume(WidgetTester tester) async {
+  [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ].forEach(tester.binding.handleAppLifecycleStateChanged);
+  await tester.pump();
+  // A leitura e a decodificação são assíncronas de verdade.
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 50)),
+  );
+  await tester.pump();
 }
