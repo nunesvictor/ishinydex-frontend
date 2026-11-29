@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:ishinydex/core/config/env.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
+import 'package:ishinydex/features/catalog/catalog_providers.dart';
 import 'package:ishinydex/features/catalog/domain/catalog.dart';
 import 'package:ishinydex/features/moves/data/moves_source.dart';
 import 'package:ishinydex/features/moves/domain/moves_data.dart';
@@ -25,10 +26,12 @@ Catalog _catalog({String? movesFile = 'moves-2026.10.03.json'}) =>
     }, spriteBase: 'https://sprites/');
 
 /// Um download que não passa pela rede: o progresso dado e o texto.
-class _Source extends MovesSource {
-  _Source(this.result, {this.progress = const []}) : super(Dio(), _movesUrl);
+class _Source implements MovesSource {
+  _Source(this.result, {this.progress = const []});
 
   final Future<String> Function() result;
+  @override
+  bool get downloads => true;
   final List<(int, int?)> progress;
   int calls = 0;
 
@@ -120,8 +123,44 @@ void main() {
           ),
         ],
       );
-      expect(container.read(movesSourceProvider)?.url, _movesUrl);
+      final source = container.read(movesSourceProvider)!;
+      expect((source as NetworkMovesSource).url, _movesUrl);
+      expect(source.downloads, true);
       expect(container.read(movesDioProvider), isA<Dio>());
+    });
+
+    test('catálogo embarcado (#440): o arquivo dos assets, sem rede', () async {
+      final keys = <String>[];
+      final container = createContainer(
+        overrides: [
+          envProvider.overrideWithValue(
+            const Env(embeddedCatalog: true, catalogUrl: _catalogUrl),
+          ),
+          fakeBackendProvider.overrideWithValue(
+            FakeBackend.fromCatalog(_catalog()),
+          ),
+          assetTextProvider.overrideWithValue((key) async {
+            keys.add(key);
+            return jsonEncode(movesJson());
+          }),
+        ],
+      );
+      final source = container.read(movesSourceProvider)!;
+      expect((source as EmbeddedMovesSource).file, 'moves-2026.10.03.json');
+      expect(source.downloads, false);
+
+      final states = <MovesState>[];
+      container.listen(
+        movesProvider,
+        (_, next) => states.add(next),
+        fireImmediately: true,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // Sem "Baixando": direto ao "Preparando".
+      expect(states.whereType<MovesDownloading>(), isEmpty);
+      expect(states.first, isA<MovesPreparing>());
+      expect(states.last, isA<MovesReady>());
+      expect(keys, ['assets/catalog/moves-2026.10.03.json']);
     });
 
     test('sem o arquivo no catálogo, ou sem catálogo: indisponível', () {
@@ -212,13 +251,13 @@ void main() {
     });
 
     test(
-      'o MovesSource baixa o texto pelo Dio, com o total quando vem',
+      'o NetworkMovesSource baixa o texto pelo Dio, com o total quando vem',
       () async {
         final dio = Dio();
         DioAdapter(dio: dio)
             .onGet(_movesUrl, (server) => server.reply(200, {'ok': 1}));
         final progress = <(int, int?)>[];
-        final text = await MovesSource(
+        final text = await NetworkMovesSource(
           dio,
           _movesUrl,
         ).fetch((r, t) => progress.add((r, t)));

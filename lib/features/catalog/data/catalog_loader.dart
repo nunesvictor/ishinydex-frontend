@@ -1,13 +1,14 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:ishinydex/features/catalog/domain/catalog.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Catálogo carregado, com o tempo que levou (download + leitura), mostrado
-/// em Sobre: é a medida de quanto o pacote pesa no aparelho.
+/// Catálogo carregado, com o tempo que levou (download ou asset, mais a
+/// leitura), mostrado em Sobre: é a medida de quanto o pacote pesa no
+/// aparelho.
 class CatalogLoad {
   const CatalogLoad({required this.catalog, required this.elapsed});
 
@@ -15,109 +16,62 @@ class CatalogLoad {
   final Duration elapsed;
 }
 
-/// Quanto a abertura espera pela rede quando já há um catálogo guardado
-/// ([CatalogCache]); passou disso, abre com o guardado.
-const catalogNetworkGrace = Duration(seconds: 4);
+/// De onde vem o texto de um arquivo do catálogo: a rede ([downloadText]) ou
+/// os assets do app ([embeddedText]).
+typedef CatalogText = Future<String> Function();
 
-/// O último catálogo baixado, guardado no aparelho (#427).
-///
-/// Só o app nativo usa: no PWA, o service worker já guarda o `catalog.json`
-/// (rede primeiro, cache de reserva). Sem ele, o nativo baixava 1,7 MB a
-/// cada abertura e não abria sem internet.
-abstract interface class CatalogCache {
-  /// O JSON guardado; `null` se não houver (ou não der para ler).
-  Future<String?> read();
+/// Lê um asset do app como texto (o `rootBundle.loadString`, nos testes um
+/// substituto).
+typedef AssetText = Future<String> Function(String key);
 
-  /// Guarda [json]; uma falha (sem espaço, por exemplo) é ignorada.
-  Future<void> write(String json);
-}
+/// Pasta dos assets do catálogo embarcado (#440). No git, só um `.gitkeep`:
+/// o build do `.ipa` (no repositório `ishinydex`) copia para cá o
+/// `catalog.json` e o arquivo dos golpes da versão em `catalog.version`.
+const embeddedCatalogDir = 'assets/catalog';
 
-/// O [CatalogCache] em arquivo, na pasta de suporte do app
-/// (`Library/Application Support` no iOS). Ao contrário da pasta de cache,
-/// o iOS não a limpa sozinho: o app não pode ficar sem catálogo offline.
-class FileCatalogCache implements CatalogCache {
-  FileCatalogCache({Future<Directory> Function()? directory})
-    : _directory = directory ?? getApplicationSupportDirectory;
-
-  final Future<Directory> Function() _directory;
-
-  Future<File> get _file async =>
-      File('${(await _directory()).path}/catalog.json');
-
-  @override
-  Future<String?> read() async {
-    try {
-      final file = await _file;
-      return file.existsSync() ? await file.readAsString() : null;
-    } on Exception {
-      return null;
-    }
-  }
-
-  /// Grava num temporário e renomeia: um app fechado no meio nunca deixa
-  /// meio catálogo no lugar do inteiro.
-  @override
-  Future<void> write(String json) async {
-    try {
-      final file = await _file;
-      await file.parent.create(recursive: true);
-      final partial = File('${file.path}.part');
-      await partial.writeAsString(json, flush: true);
-      await partial.rename(file.path);
-    } on Exception {
-      // Sem espaço ou sem permissão: abre igual, só não guarda.
-    }
-  }
-}
-
-/// Baixa e lê o `catalog.json` de [url].
-///
-/// Com um [cache] (app nativo), é rede primeiro com o guardado de reserva:
-/// - sem catálogo guardado, espera a rede (a primeira abertura precisa dela);
-/// - com um guardado, espera a rede até [grace]. Se ela falhar ou demorar,
-///   abre com o guardado, e o download segue por trás: quando chegar, fica
-///   guardado para a próxima abertura.
-///
-/// Só guarda um catálogo que foi lido sem erro.
-Future<CatalogLoad> loadCatalog(
-  Dio dio, {
-  required String url,
-  required String spriteBase,
-  CatalogCache? cache,
-  Duration grace = catalogNetworkGrace,
-}) async {
-  final watch = Stopwatch()..start();
-  final saved = await cache?.read();
-  final fresh = _download(dio, url, cache);
-  Map<String, dynamic> json;
-  if (saved == null) {
-    json = await fresh;
-  } else {
-    try {
-      json = await fresh.timeout(grace);
-    } on Object {
-      fresh.ignore();
-      json = _decode(saved);
-    }
-  }
-  final catalog = Catalog.fromJson(json, spriteBase: spriteBase);
-  return CatalogLoad(catalog: catalog, elapsed: watch.elapsed);
-}
-
-Future<Map<String, dynamic>> _download(
-  Dio dio,
-  String url,
-  CatalogCache? cache,
-) async {
+/// O texto de [url], pela rede.
+CatalogText downloadText(Dio dio, String url) => () async {
   final response = await dio.get<String>(
     url,
     options: Options(responseType: ResponseType.plain),
   );
-  final text = response.data!;
-  final json = _decode(text);
-  await cache?.write(text);
-  return json;
+  return response.data!;
+};
+
+/// O texto do arquivo [file] do catálogo embarcado.
+CatalogText embeddedText(AssetText read, String file) =>
+    () => read('$embeddedCatalogDir/$file');
+
+/// O [AssetText] de verdade. `cache: false`: o `rootBundle` guardaria o
+/// texto (até 5,6 MB, nos golpes) na memória para sempre, e cada arquivo é
+/// lido uma vez só.
+Future<String> bundleText(String key) =>
+    rootBundle.loadString(key, cache: false);
+
+/// Lê o `catalog.json` de [text].
+Future<CatalogLoad> loadCatalog(
+  CatalogText text, {
+  required String spriteBase,
+}) async {
+  final watch = Stopwatch()..start();
+  final json = jsonDecode(await text()) as Map<String, dynamic>;
+  final catalog = Catalog.fromJson(json, spriteBase: spriteBase);
+  return CatalogLoad(catalog: catalog, elapsed: watch.elapsed);
 }
 
-Map<String, dynamic> _decode(String text) =>
-    jsonDecode(text) as Map<String, dynamic>;
+/// Apaga o `catalog.json` que a v2.27 guardava na pasta de suporte do app
+/// nativo (#427). Com o catálogo embarcado, ele não é mais lido, e ficaria
+/// ocupando 1,7 MB para sempre. Uma falha (já apagado, sem pasta) não importa.
+Future<void> removeLegacyCatalogCache({
+  Future<Directory> Function()? directory,
+}) async {
+  try {
+    final dir = await (directory ?? getApplicationSupportDirectory)();
+    for (final name in ['catalog.json', 'catalog.json.part']) {
+      final file = File('${dir.path}/$name');
+      if (file.existsSync()) await file.delete();
+    }
+  } on Exception {
+    // Sem a pasta (ou fora do app nativo): nada a apagar.
+  }
+}

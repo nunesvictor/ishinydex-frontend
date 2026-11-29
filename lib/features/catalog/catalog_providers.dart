@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,39 +25,49 @@ Dio bootDio() =>
 /// `CATALOG_URL`; `null` sem ele.
 final catalogLoadProvider = Provider<CatalogLoad?>((ref) => null);
 
+/// Lê os assets do app; os testes trocam por um substituto.
+final assetTextProvider = Provider<AssetText>((ref) => bundleText);
+
+/// De onde vem o `catalog.json` neste build: dos assets, com
+/// `EMBEDDED_CATALOG` (app nativo, #440); senão, do `CATALOG_URL`. `null`
+/// sem nenhum dos dois.
+CatalogText? catalogSource(Env env, Dio dio, AssetText assetText) {
+  if (env.embeddedCatalog) return embeddedText(assetText, 'catalog.json');
+  final url = env.catalogUrl;
+  return url == null ? null : downloadText(dio, url);
+}
+
 /// Overrides da inicialização. No modo local, ver [localOverrides] (sem o
 /// catálogo, falha: quem chama mostra o erro). No modo demonstração com
-/// `CATALOG_URL`,
-/// carrega o catálogo e troca o seed fixo do `FakeBackend` pelo catálogo
-/// real. Se o catálogo não carregar, segue com o seed fixo (e avisa no
-/// console): a demonstração nunca fica sem abrir.
+/// catálogo, carrega o catálogo e troca o seed fixo do `FakeBackend` pelo
+/// catálogo real. Se o catálogo não carregar, segue com o seed fixo (e
+/// avisa no console): a demonstração nunca fica sem abrir.
 Future<List<Override>> catalogOverrides(
   Env env,
   Dio dio, {
   Duration latency = const Duration(milliseconds: 250),
   LocalDataStorage? storage,
-  CatalogCache? catalogCache,
+  AssetText assetText = bundleText,
+  Future<void> Function() removeLegacyCache = removeLegacyCatalogCache,
 }) async {
-  final url = env.catalogUrl;
+  final text = catalogSource(env, dio, assetText);
   if (env.localData) {
-    if (url == null) throw StateError('O modo local precisa do CATALOG_URL.');
+    if (text == null) {
+      throw StateError(
+        'O modo local precisa do catálogo (CATALOG_URL ou EMBEDDED_CATALOG).',
+      );
+    }
+    // Sem esperar: a limpeza não atrasa a abertura.
+    if (env.embeddedCatalog) unawaited(removeLegacyCache());
     return await localOverrides(
       env,
-      dio,
-      url,
+      text,
       storage ?? const PrefsLocalDataStorage(),
-      // No PWA, o service worker guarda o catálogo; no nativo, o arquivo
-      // (#427).
-      catalogCache: catalogCache ?? (kIsWeb ? null : FileCatalogCache()),
     );
   }
-  if (url == null) return const [];
+  if (text == null) return const [];
   try {
-    final load = await loadCatalog(
-      dio,
-      url: url,
-      spriteBase: env.spritesBaseUrl,
-    );
+    final load = await loadCatalog(text, spriteBase: env.spritesBaseUrl);
     return [
       catalogLoadProvider.overrideWithValue(load),
       fakeBackendProvider.overrideWithValue(
@@ -72,18 +84,11 @@ Future<List<Override>> catalogOverrides(
 /// local, e cada uso dele agenda a gravação ([SaveScheduler]).
 Future<List<Override>> localOverrides(
   Env env,
-  Dio dio,
-  String url,
+  CatalogText text,
   LocalDataStorage storage, {
   Duration saveDelay = const Duration(milliseconds: 500),
-  CatalogCache? catalogCache,
 }) async {
-  final load = await loadCatalog(
-    dio,
-    url: url,
-    spriteBase: env.spritesBaseUrl,
-    cache: catalogCache,
-  );
+  final load = await loadCatalog(text, spriteBase: env.spritesBaseUrl);
   final store = LocalStore(storage);
   final backend = FakeBackend.local(load.catalog, records: await store.load());
   final data = LocalData(

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
@@ -5,6 +7,7 @@ import 'package:ishinydex/core/config/env.dart';
 import 'package:ishinydex/core/utils/origin_mark.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
 import 'package:ishinydex/features/catalog/catalog_providers.dart';
+import 'package:ishinydex/features/catalog/data/catalog_loader.dart';
 import 'package:ishinydex/features/catalog/domain/catalog.dart';
 import 'package:ishinydex/features/local/data/local_data_storage.dart';
 import 'package:ishinydex/features/personal_dex/domain/models.dart';
@@ -74,6 +77,44 @@ void main() {
       expect(overrides, hasLength(3));
     });
 
+    test('catálogo embarcado (#440): dos assets, sem rede', () async {
+      SharedPreferences.setMockInitialValues({});
+      final keys = <String>[];
+      var removed = 0;
+      final overrides = await catalogOverrides(
+        // O CATALOG_URL fica de lado: o adaptador não responde a ele.
+        const Env(localData: true, embeddedCatalog: true, catalogUrl: _url),
+        dio,
+        assetText: (key) async {
+          keys.add(key);
+          return jsonEncode(catalogJson());
+        },
+        removeLegacyCache: () async => removed++,
+      );
+      expect(overrides, hasLength(3));
+      expect(keys, ['assets/catalog/catalog.json']);
+      // O catálogo que a v2.27 guardava em disco é apagado.
+      expect(removed, 1);
+    });
+
+    test('demonstração com catálogo embarcado: também dos assets', () async {
+      final overrides = await catalogOverrides(
+        const Env(embeddedCatalog: true),
+        dio,
+        latency: Duration.zero,
+        assetText: (_) async => jsonEncode(catalogJson()),
+      );
+      final container = createContainer(overrides: overrides);
+      expect(
+        container.read(catalogLoadProvider)?.catalog.version,
+        'catalog-2026.10.03',
+      );
+    });
+
+    test('o assetTextProvider lê do bundle do app', () {
+      expect(createContainer().read(assetTextProvider), same(bundleText));
+    });
+
     test('sem CATALOG_URL não abre', () {
       expect(() => catalogOverrides(local, dio), throwsA(isA<StateError>()));
     });
@@ -86,8 +127,7 @@ void main() {
       final overrides = await tester.runAsync(
         () => localOverrides(
           local,
-          dio,
-          _url,
+          downloadText(dio, _url),
           storage,
           saveDelay: const Duration(milliseconds: 10),
         ),

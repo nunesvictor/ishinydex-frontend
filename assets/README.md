@@ -1,6 +1,10 @@
 # Assets
 
-Fora de `game_icons/`, `icons/`, `origin_marks/` e `type_icons/` para não entrar no bundle (o `pubspec.yaml` declara as pastas inteiras).
+Fora de `catalog/`, `game_icons/`, `icons/`, `origin_marks/` e `type_icons/` para não entrar no bundle (o `pubspec.yaml` declara as pastas inteiras).
+
+## Catálogo embarcado (`catalog/`)
+
+Vazia no git (só o `.gitkeep`; os `.json` são ignorados). O build do `.ipa`, no repositório `ishinydex`, copia para cá o `catalog.json` e o arquivo dos golpes da versão em `catalog.version`, e liga a leitura com `--dart-define=EMBEDDED_CATALOG=true` (#440). Assim o app nativo abre e mostra os golpes sem internet, desde a primeira vez. O PWA não usa: baixa os dois arquivos, e o service worker os guarda.
 
 ## Marcas de origem (`origin_marks/`)
 
