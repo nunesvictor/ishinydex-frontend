@@ -29,6 +29,9 @@ class FakeDropbox implements HttpClientAdapter {
   /// Roda antes de aceitar um envio: simula outro aparelho enviando antes.
   void Function()? beforeUpload;
 
+  /// Roda no começo de cada chamada (ex.: desconectar no meio de uma).
+  void Function(RequestOptions options)? onRequest;
+
   int tokenRefreshes = 0;
   final requests = <RequestOptions>[];
 
@@ -51,6 +54,7 @@ class FakeDropbox implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+    onRequest?.call(options);
     if (offline) {
       throw DioException.connectionError(
         requestOptions: options,
