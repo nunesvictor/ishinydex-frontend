@@ -183,6 +183,65 @@ void main() {
     expect(find.text(_pulled), findsNothing);
   });
 
+  testWidgets(
+    'primeira conexão: esperando a escolha, nenhum gatilho sincroniza (#444)',
+    (tester) async {
+      dropbox.put(otherDevice());
+      await returnFromLogin(tester);
+      expect(find.text('Já há dados no Dropbox'), findsOneWidget);
+      final rev = dropbox.rev;
+
+      // Volta ao app e muda algo no aparelho com a pergunta aberta.
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await backend.createTrainer(name: 'Brock', trainerId: '333333');
+      await data.save();
+      await tester.pump(SyncController.changeDelay);
+      await tester.pumpAndSettle();
+
+      // Nada foi enviado, e a pergunta continua.
+      expect(dropbox.rev, rev);
+      expect(find.text('Já há dados no Dropbox'), findsOneWidget);
+
+      // A escolha vale: só os do Dropbox, sem a junção.
+      await tester.tap(find.text('Usar só os do Dropbox'));
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+      expect(
+        [for (final t in await backend.fetchTrainers()) t.name],
+        ['Misty'],
+      );
+    },
+  );
+
+  testWidgets('primeira conexão: desconectar no meio não pergunta (#444)', (
+    tester,
+  ) async {
+    dropbox
+      ..put(otherDevice())
+      ..onRequest = (options) {
+        if (options.uri.path.endsWith('get_current_account')) {
+          dropbox.onRequest = null;
+          // No meio da navegação para a Sincronização, ainda sem Scaffold:
+          // qualquer widget abaixo do ProviderScope serve.
+          final below = find.descendant(
+            of: find.byType(UncontrolledProviderScope),
+            matching: find.byWidgetPredicate((_) => true),
+          );
+          unawaited(
+            ProviderScope.containerOf(tester.element(below.first))
+                .read(syncControllerProvider.notifier)
+                .disconnect(),
+          );
+        }
+      };
+    await returnFromLogin(tester);
+    expect(find.text('Já há dados no Dropbox'), findsNothing);
+    expect(find.text('Conectar ao Dropbox'), findsOneWidget);
+    expect((await sessions.read()).connected, isFalse);
+  });
+
   testWidgets('primeira conexão: cancelar desconecta', (tester) async {
     dropbox.put(otherDevice());
     await returnFromLogin(tester);
@@ -562,6 +621,59 @@ void main() {
     await tester.fling(find.byType(GridView), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(dropbox.requests, isEmpty);
+  });
+
+  group('desconectar durante um sync (#444)', () {
+    late SyncController controller;
+
+    Future<void> syncAndDisconnect(
+      WidgetTester tester, {
+      bool failAfter = false,
+    }) async {
+      await connected();
+      await pumpApp(tester);
+      controller = containerOf(tester).read(syncControllerProvider.notifier);
+      dropbox.beforeUpload = () {
+        unawaited(controller.disconnect());
+        if (failAfter) {
+          // Outro aparelho enviou antes (conflito) e a rede caiu: a nova
+          // tentativa falha, já desconectado.
+          dropbox
+            ..put(otherDevice())
+            ..offline = true;
+        }
+      };
+      await backend.createTrainer(name: 'Brock', trainerId: '333333');
+      // Tempo real: no tempo simulado do teste, os timers do Dio não andam.
+      await tester.runAsync(controller.sync);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> expectOff(WidgetTester tester) async {
+      final state = containerOf(tester).read(syncControllerProvider);
+      expect(state.connected, isFalse);
+      expect(state.phase, SyncPhase.off);
+      expect(state.lastSync, isNull);
+      expect(state.error, isNull);
+      final session = await sessions.read();
+      expect(session.connected, isFalse);
+      expect(session.lastSync, isNull);
+      await openSync(tester);
+      expect(find.text('Conectar ao Dropbox'), findsOneWidget);
+      expect(find.textContaining('Sincronizado'), findsNothing);
+    }
+
+    testWidgets('o fim do sync não grava a sessão nem o estado', (
+      tester,
+    ) async {
+      await syncAndDisconnect(tester);
+      await expectOff(tester);
+    });
+
+    testWidgets('uma falha depois de desconectar não aparece', (tester) async {
+      await syncAndDisconnect(tester, failAfter: true);
+      await expectOff(tester);
+    });
   });
 
   testWidgets('pedidos durante um sync viram mais uma volta', (tester) async {

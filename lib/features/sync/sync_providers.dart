@@ -146,6 +146,10 @@ class SyncController extends Notifier<SyncState> {
 
   bool _running = false;
   bool _again = false;
+
+  /// Sobe a cada [disconnect]. Um sync que começou antes (e termina depois)
+  /// vê o número mudado e não grava nada: nem a sessão, nem o estado (#444).
+  int _connection = 0;
   Timer? _debounce;
   DropboxClient? _client;
 
@@ -264,6 +268,7 @@ class SyncController extends Notifier<SyncState> {
 
   /// Esquece a conexão; os dados continuam no aparelho e no Dropbox.
   Future<void> disconnect() async {
+    _connection++;
     _debounce?.cancel();
     _client = null;
     ref.read(localDataProvider)!.onChanged = null;
@@ -274,15 +279,22 @@ class SyncController extends Notifier<SyncState> {
   /// Logo depois de conectar: busca o nome da conta e, se houver dados nos
   /// dois lados, pergunta o que fazer ([SyncState.firstSync]).
   Future<void> _firstSync() async {
+    final connection = _connection;
+    bool stale() => connection != _connection;
     state = state.copyWith(phase: SyncPhase.syncing);
     try {
       final client = await _clientFor();
       final account = await client.accountName();
       final session = await _store.read();
+      // Desconectou enquanto buscava a conta: nada a gravar nem perguntar.
+      // A conferência fica entre ler e gravar: sem nenhum `await` no meio,
+      // um disconnect não cabe ali.
+      if (stale()) return;
       await _store.write(
         SyncSession(refreshToken: session.refreshToken, account: account),
       );
       final remote = await client.download();
+      if (stale()) return;
       final local = ref.read(localDataProvider)!.currentFile();
       if (remote != null && _hasRecords(local)) {
         final remoteFile = LocalData.read(remote.bytes);
@@ -300,7 +312,7 @@ class SyncController extends Notifier<SyncState> {
       }
       state = state.copyWith(account: account);
     } on Exception catch (error) {
-      _fail(error);
+      if (!stale()) _fail(error);
       return;
     }
     await sync(notify: false);
@@ -327,17 +339,24 @@ class SyncController extends Notifier<SyncState> {
   /// (para levar o que mudou no meio). Se trouxer mudanças de outro
   /// aparelho, conta em [SyncState.pulls], exceto com [notify] falso (a
   /// primeira conexão, em que a escolha foi do usuário).
+  ///
+  /// Enquanto a primeira conexão espera a escolha ([SyncState.firstSync]),
+  /// não sincroniza: um gatilho automático (voltar ao app, uma mudança)
+  /// enviaria a junção antes de a pessoa escolher (#444). O
+  /// [resolveFirstSync] limpa a pergunta antes de chamar este.
   Future<void> sync({
     FirstSync mode = FirstSync.merge,
     bool notify = true,
   }) async {
-    if (!state.connected) return;
+    if (!state.connected || state.firstSync != null) return;
     if (_running) {
       _again = true;
       return;
     }
     _running = true;
     _debounce?.cancel();
+    final connection = _connection;
+    bool stale() => connection != _connection;
     state = state.copyWith(phase: SyncPhase.syncing);
     try {
       final engine = SyncEngine(
@@ -354,9 +373,13 @@ class SyncController extends Notifier<SyncState> {
         final result = await engine.sync(mode: current);
         if (result.pulled) pulled = true;
         current = FirstSync.merge;
-      } while (_again);
+      } while (_again && !stale());
       final now = DateTime.now();
       final session = await _store.read();
+      // Desconectou no meio: o que veio do Dropbox já está no aparelho, mas
+      // a sessão e a tela são da desconexão. Logo antes de gravar, como no
+      // [_firstSync].
+      if (stale()) return;
       await _store.write(
         SyncSession(
           refreshToken: session.refreshToken,
@@ -364,13 +387,16 @@ class SyncController extends Notifier<SyncState> {
           lastSync: now,
         ),
       );
+      // E durante a gravação: a do disconnect vem depois e vale; a tela
+      // também fica com ela.
+      if (stale()) return;
       state = state.copyWith(
         phase: SyncPhase.idle,
         lastSync: now,
         pulls: pulled && notify ? state.pulls + 1 : null,
       );
     } on Exception catch (error) {
-      _fail(error);
+      if (!stale()) _fail(error);
     } finally {
       _running = false;
     }
