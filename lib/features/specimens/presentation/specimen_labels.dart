@@ -12,6 +12,7 @@ extension SpecimenLabels on AppLocalizations {
     SpecimenOrdering.capturedDesc => orderingCapturedDesc,
     SpecimenOrdering.capturedAsc => orderingCapturedAsc,
     SpecimenOrdering.createdDesc => orderingCreatedDesc,
+    SpecimenOrdering.depositedDesc => orderingDepositedDesc,
   };
 
   /// Nome do status base ([FormStat.stat]) como nos jogos.

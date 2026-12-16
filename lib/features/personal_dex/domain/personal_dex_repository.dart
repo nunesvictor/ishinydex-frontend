@@ -65,6 +65,10 @@ abstract interface class PersonalDexRepository {
   /// Progresso por geração, na ordem em que as gerações aparecem nas boxes.
   Future<List<GenerationProgress>> fetchGenerations(int dexId);
 
+  /// As últimas adições de [dexId] (#447), da mais recente para a mais
+  /// antiga.
+  Future<RecentAdditions> fetchRecentAdditions(int dexId);
+
   /// Os 30 slots de [boxId] pertencentes a [dexId].
   Future<List<Slot>> fetchSlots({required int dexId, required int boxId});
 

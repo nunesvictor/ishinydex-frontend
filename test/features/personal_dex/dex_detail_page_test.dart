@@ -105,6 +105,10 @@ class _FlakyRepository implements PersonalDexRepository {
       generations ?? await inner.fetchGenerations(dexId);
 
   @override
+  Future<RecentAdditions> fetchRecentAdditions(int dexId) =>
+      inner.fetchRecentAdditions(dexId);
+
+  @override
   Future<Paginated<Hunt>> fetchHunts(
     int dexId,
     HuntQuery query, {
@@ -592,6 +596,32 @@ void main() {
         await tester.tap(find.byType(CloseButton));
         await tester.pumpAndSettle();
         expect(find.text('HOME B · 0/1'), findsOneWidget);
+      });
+    }
+
+    for (final size in [compactSize, largeSize]) {
+      testWidgets('últimas adições levam até a casa (#447) '
+          '(${size.width.toInt()}px)', (tester) async {
+        await pumpFullApp(tester, size: size);
+        await openShinyDex(tester);
+        await tester.tap(find.byTooltip('Mais opções'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Últimas adições'));
+        await tester.pumpAndSettle();
+        final first = find
+            .byWidgetPredicate(
+              (w) =>
+                  w.key is ValueKey<String> &&
+                  (w.key! as ValueKey<String>).value.startsWith('recent-slot-'),
+            )
+            .first;
+        final id = int.parse(
+          (tester.widget(first).key! as ValueKey<String>).value.split('-').last,
+        );
+        await tester.tap(first);
+        await tester.pumpAndSettle();
+        expect(find.text('Últimas adições'), findsNothing);
+        expect(slot(id), findsOneWidget);
       });
     }
 

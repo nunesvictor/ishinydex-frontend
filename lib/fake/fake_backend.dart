@@ -126,7 +126,26 @@ class _SlotRecord {
   /// Mutáveis: criar um dex instala o esquema em slots livres.
   int? dexId;
   int? formId;
-  int? specimenId;
+  int? _specimenId;
+
+  /// Quando o espécime entrou na casa (#447); `null` nas casas de antes do
+  /// schema 9 e nas vazias.
+  DateTime? depositedAt;
+
+  int? get specimenId => _specimenId;
+
+  /// Trocar o espécime por este setter limpa a data; quem deposita usa o
+  /// [deposit], que grava a data.
+  set specimenId(int? id) {
+    if (id != _specimenId) depositedAt = null;
+    _specimenId = id;
+  }
+
+  /// [specimen] entra na casa em [at].
+  void deposit(int specimen, DateTime? at) {
+    _specimenId = specimen;
+    depositedAt = at;
+  }
 
   /// Livre e sem nada: fica fora do arquivo de dados (#392).
   bool get isEmpty => dexId == null && formId == null && specimenId == null;
@@ -322,7 +341,11 @@ class FakeBackend
         },
         capturedAt: formId.isEven ? DateTime(2026, 1, formId) : null,
       );
-      slot.specimenId = specimen;
+      // Datas de depósito de exemplo, para as Últimas adições (#447).
+      slot.deposit(
+        specimen,
+        DateTime(2026, 2).add(Duration(hours: formId * 7)),
+      );
     }
     addSpecimen(formId: forms[2], nickname: 'Saur');
     // Saves: o Scarlet (com um Pokémon do Living Dex fora do HOME) e o Z-A.
@@ -498,6 +521,9 @@ class FakeBackend
             'dex': s.dexId,
             'form': s.formId,
             'specimen': s.specimenId,
+            // Só com data (#447): as casas antigas não mudam de JSON.
+            if (s.depositedAt case final at?)
+              'depositedAt': at.toUtc().toIso8601String(),
           },
       ...?_orphans['slots'],
     ],
@@ -741,7 +767,13 @@ class FakeBackend
         col: s['col'] as int,
         dexId: s['dex'] as int?,
         formId: form,
-      )..specimenId = _specimens.containsKey(specimen) ? specimen : null;
+      );
+      if (_specimens.containsKey(specimen)) {
+        _slots[id]!.deposit(specimen!, switch (s['depositedAt']) {
+          final String at => DateTime.parse(at),
+          _ => null,
+        });
+      }
     }
     _fillEmptyCells();
     for (final t in of('teams')) {
@@ -1707,6 +1739,11 @@ class FakeBackend
       for (final s in before)
         if (s.specimenId != null) s.formId!: s.specimenId,
     };
+    // E com a data em que entrou (#447): mudar de casa não é depositar.
+    final depositedOf = {
+      for (final s in before)
+        if (s.depositedAt != null) s.formId!: s.depositedAt,
+    };
     List<_SlotRecord> slotsOf(BoxRef box) =>
         _slots.values.where((s) => s.box.id == box.id).toList()
           ..sort(_slotOrder);
@@ -1750,7 +1787,8 @@ class FakeBackend
             slot
               ..dexId = dexId
               ..formId = form
-              ..specimenId = specimenOf[form];
+              ..specimenId = specimenOf[form]
+              ..depositedAt = depositedOf[form];
           }
         }
       case DexUpdateMode.atEnd:
@@ -1829,6 +1867,30 @@ class FakeBackend
   /// fica na HOME 1, e a geração VII ainda leva à box do Rowlet. Sem
   /// nenhuma espécie da geração (um dex só de regionais), vale a primeira
   /// forma dela.
+  @override
+  Future<RecentAdditions> fetchRecentAdditions(int dexId) async {
+    await _delay();
+    if (!_dexes.containsKey(dexId)) throw const NotFoundFailure();
+    final filled = [
+      for (final s in _dexSlots(dexId))
+        if (s.specimenId != null) s,
+    ];
+    final dated =
+        [
+          for (final s in filled)
+            if (s.depositedAt != null) s,
+        ]..sort(
+          (a, b) => switch (b.depositedAt!.compareTo(a.depositedAt!)) {
+            0 => _slotOrder(a, b),
+            final c => c,
+          },
+        );
+    return (
+      slots: [for (final s in dated) _toSlot(s)],
+      undated: filled.length - dated.length,
+    );
+  }
+
   @override
   Future<List<GenerationProgress>> fetchGenerations(int dexId) async {
     await _delay();
@@ -1971,7 +2033,8 @@ class FakeBackend
         'specimen_id': [Problem.alreadyDeposited()],
       });
     }
-    slot.specimenId = specimenId;
+    // Depositar de novo o mesmo espécime não muda a data.
+    if (slot.specimenId != specimenId) slot.deposit(specimenId, now());
     return _toSlot(slot);
   }
 
@@ -2036,10 +2099,14 @@ class FakeBackend
     }
     final slots = <Slot>[];
     for (final (slot, specimenId) in linked) {
-      final previous = slot.specimenId;
-      slot.specimenId = specimenId;
+      final (previous, previousAt) = (slot.specimenId, slot.depositedAt);
+      slot.deposit(specimenId, now());
       slots.add(_toSlot(slot));
-      if (dryRun) slot.specimenId = previous;
+      if (dryRun) {
+        slot
+          ..specimenId = previous
+          ..depositedAt = previousAt;
+      }
     }
     return LinkResult(linked: linked.length, missing: missing, slots: slots);
   }
@@ -3064,7 +3131,21 @@ class FakeBackend
           descending: true,
         ),
         SpecimenOrdering.createdDesc => (a, b) => b.id - a.id,
+        SpecimenOrdering.depositedDesc => (a, b) => _byDeposit(a, b, slots),
       };
+
+  /// Pela data em que entrou na casa (#447), da mais recente; fora das
+  /// boxes ou sem data, no fim.
+  static int _byDeposit(Specimen a, Specimen b, _SlotIndex slots) {
+    final (x, y) = (
+      slots.holding(a.id)?.depositedAt,
+      slots.holding(b.id)?.depositedAt,
+    );
+    if (x == y) return b.id - a.id;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return y.compareTo(x);
+  }
 
   /// Pela chave (`null` no fim), depois forma e id.
   static Comparator<Specimen> _byKey(int? Function(Specimen) key) => (a, b) {
@@ -3189,6 +3270,7 @@ class FakeBackend
       row: record.row,
       col: record.col,
       personalDex: record.dexId,
+      depositedAt: specimen == null ? null : record.depositedAt,
       form: formId == null ? null : _formRef(_forms[formId]!),
       specimen: specimen == null
           ? null

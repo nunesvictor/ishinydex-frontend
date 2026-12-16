@@ -205,6 +205,112 @@ void main() {
     },
   );
 
+  group('data do depósito (#447)', () {
+    final t1 = DateTime.utc(2026, 12, 10, 14, 32);
+    final t2 = DateTime.utc(2026, 12, 12, 9, 10);
+
+    test('depositar grava, trocar regrava, retirar limpa', () async {
+      final backend = FakeBackend.local(catalog);
+      final dex = await backend.createDex(
+        name: 'Living',
+        isShinyDex: false,
+        forceNewBox: false,
+      );
+      final box = (await backend.fetchBoxes(dex.id)).single;
+      final slots = await backend.fetchSlots(dexId: dex.id, boxId: box.id);
+      final [a, b, c, ...] = [
+        for (final s in slots)
+          if (s.form != null) s,
+      ];
+      Future<int> specimen(Slot slot) async =>
+          (await backend.create(SpecimenDraft(form: slot.form!.id))).id;
+      final (sa, sb, sc) = (
+        await specimen(a),
+        await specimen(b),
+        await specimen(c),
+      );
+
+      backend.now = () => t1;
+      expect(
+        (await backend.deposit(slotId: a.id, specimenId: sa)).depositedAt,
+        t1,
+      );
+      backend.now = () => t2;
+      await backend.deposit(slotId: b.id, specimenId: sb);
+      // Depositar de novo o mesmo não muda a data.
+      await backend.deposit(slotId: a.id, specimenId: sa);
+      Future<List<int>> recent(FakeBackend backend) async => [
+        for (final s in (await backend.fetchRecentAdditions(dex.id)).slots)
+          s.id,
+      ];
+      expect(await recent(backend), [b.id, a.id]);
+      expect((await backend.fetchSlot(a.id)).depositedAt, t1);
+
+      // Depositados recentemente: os da casa por data, o resto no fim.
+      final ordered = await backend.fetchSpecimens(
+        const SpecimenQuery(ordering: SpecimenOrdering.depositedDesc),
+        page: 1,
+        pageSize: 10,
+      );
+      expect([for (final s in ordered.results) s.id], [sb, sa, sc]);
+
+      // O arquivo leva a data, em UTC; uma casa sem ela (de antes do 9)
+      // fica de fora, contada.
+      final records = backend.records;
+      final saved = [
+        for (final s in records['slots']!)
+          if (s['specimen'] != null) s['depositedAt'],
+      ];
+      expect(saved, containsAll([t1.toIso8601String(), t2.toIso8601String()]));
+      final restored = FakeBackend.local(catalog, records: records);
+      expect(await recent(restored), [b.id, a.id]);
+      final old = FakeBackend.local(
+        catalog,
+        records: {
+          ...records,
+          'slots': [
+            for (final s in records['slots']!)
+              if (s['id'] == a.id) ({...s}..remove('depositedAt')) else s,
+          ],
+        },
+      );
+      final additions = await old.fetchRecentAdditions(dex.id);
+      expect([for (final s in additions.slots) s.id], [b.id]);
+      expect(additions.undated, 1);
+
+      // Trocar o espécime da casa regrava; retirar limpa.
+      await backend.withdraw(a.id);
+      expect((await backend.fetchSlot(a.id)).depositedAt, isNull);
+      backend.now = () => t2.add(const Duration(hours: 1));
+      await backend.deposit(slotId: a.id, specimenId: await specimen(a));
+      expect(await recent(backend), [a.id, b.id]);
+
+      await expectLater(
+        backend.fetchRecentAdditions(999),
+        throwsA(isA<NotFoundFailure>()),
+      );
+    });
+
+    test('depósito automático: grava a data, e a prévia não', () async {
+      final backend = FakeBackend.local(catalog)..now = () => t1;
+      final dex = await backend.createDex(
+        name: 'Living',
+        isShinyDex: false,
+        forceNewBox: false,
+      );
+      final form = catalog.defaultDex.first;
+      await backend.create(SpecimenDraft(form: form));
+      final preview = await backend.linkSpecimens(dex.id, dryRun: true);
+      expect(preview.slots.single.depositedAt, t1);
+      expect((await backend.fetchRecentAdditions(dex.id)).slots, isEmpty);
+      await backend.linkSpecimens(dex.id);
+      expect(
+        (await backend.fetchRecentAdditions(dex.id)).slots.single.depositedAt,
+        t1,
+      );
+    });
+  });
+
   group('GO como jogo (#360)', () {
     Map<String, dynamic> trainer(int id, String? version) => {
       'id': id,

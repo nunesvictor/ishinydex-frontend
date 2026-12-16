@@ -52,6 +52,13 @@ final FutureProviderFamily<List<GenerationProgress>, int> generationsProvider =
           ref.watch(personalDexRepositoryProvider).fetchGenerations(dexId),
     );
 
+/// As últimas adições do dex (#447).
+final FutureProviderFamily<RecentAdditions, int> recentAdditionsProvider =
+    FutureProvider.autoDispose.family<RecentAdditions, int>(
+      (ref, dexId) =>
+          ref.watch(personalDexRepositoryProvider).fetchRecentAdditions(dexId),
+    );
+
 /// O que se escolhe no "Novo PersonalDex" e muda a simulação.
 typedef NewDexOptions = ({DexRecipe recipe, bool forceNewBox});
 
@@ -277,6 +284,7 @@ class SlotActions {
     ..invalidate(dexProvider)
     ..invalidate(boxesProvider)
     ..invalidate(generationsProvider)
+    ..invalidate(recentAdditionsProvider)
     ..invalidate(slotsProvider)
     ..invalidate(huntPageProvider);
 
