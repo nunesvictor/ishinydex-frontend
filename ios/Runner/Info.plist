@@ -8,6 +8,10 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<!-- Categoria do app (#443): a Biblioteca de Apps agrupa por ela; sem a
+	     chave, o app sideloaded cai num grupo com o nome de quem assina. -->
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
