@@ -6,6 +6,7 @@ import 'package:ishinydex/features/personal_dex/data/last_dex_storage.dart';
 import 'package:ishinydex/features/personal_dex/domain/models.dart';
 import 'package:ishinydex/features/personal_dex/domain/personal_dex_repository.dart';
 import 'package:ishinydex/features/specimens/specimen_providers.dart';
+import 'package:ishinydex/features/teams/teams_providers.dart';
 
 /// O backend local: os dados do aparelho (modo local) ou de exemplo
 /// (demonstração).
@@ -278,6 +279,7 @@ class SlotActions {
   void specimensChanged() => _ref
     ..invalidate(specimenPageProvider)
     ..invalidate(specimenIdsProvider)
+    ..invalidate(ownedFormsProvider)
     ..invalidate(specimenProvider)
     ..invalidate(awaySpecimensProvider)
     ..invalidate(dexListProvider)

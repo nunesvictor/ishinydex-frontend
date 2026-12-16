@@ -120,7 +120,7 @@ class SpeciesInfo extends ConsumerWidget {
         ],
         if (form.pokedexes.isNotEmpty) ...[
           Text(context.l10n.inPokedexOf, style: theme.textTheme.titleSmall),
-          _Pokedexes(form.pokedexes),
+          PokedexGames(form.pokedexes),
         ],
         ?beforeFacts,
         if (facts.isNotEmpty)
@@ -193,8 +193,8 @@ class SpeciesInfo extends ConsumerWidget {
 /// save; cinza, não tem; um contorno tracejado, a forma não aparece nela
 /// (exclusiva da outra); e um cadeado no canto, shiny lock. Tocar no ícone
 /// explica por extenso. Os jogos com save vêm primeiro, com fundo.
-class _Pokedexes extends ConsumerWidget {
-  const _Pokedexes(this.games);
+class PokedexGames extends ConsumerWidget {
+  const PokedexGames(this.games, {super.key});
 
   final List<GamePokedex> games;
 

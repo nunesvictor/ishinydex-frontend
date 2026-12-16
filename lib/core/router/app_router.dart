@@ -8,6 +8,7 @@ import 'package:ishinydex/features/personal_dex/presentation/dex_list_page.dart'
 import 'package:ishinydex/features/personal_dex/presentation/hunts_page.dart';
 import 'package:ishinydex/features/personal_dex/presentation/widgets/form_info_tabs.dart';
 import 'package:ishinydex/features/pokedex/presentation/pokedex_page.dart';
+import 'package:ishinydex/features/pokedex/presentation/pokedex_species_page.dart';
 import 'package:ishinydex/features/settings/presentation/about_page.dart';
 import 'package:ishinydex/features/settings/presentation/settings_page.dart';
 import 'package:ishinydex/features/shiny_locks/presentation/shiny_locks_page.dart';
@@ -84,6 +85,8 @@ abstract final class Routes {
   static String specimen(int id) => '$specimens/$id';
 
   static const pokedex = '/pokedex';
+
+  static String pokedexSpecies(String name) => '$pokedex/species/$name';
 
   /// A aba Times (#231).
   static const teams = '/teams';
@@ -206,6 +209,14 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: Routes.pokedex,
                 builder: (context, state) => const PokedexPage(),
+                routes: [
+                  GoRoute(
+                    path: 'species/:name',
+                    builder: (context, state) => PokedexSpeciesPage(
+                      species: state.pathParameters['name']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

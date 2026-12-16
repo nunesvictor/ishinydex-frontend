@@ -1210,6 +1210,69 @@ class Catalog {
     ];
   }
 
+  // ---- Pokédex de consulta (#448) ----
+
+  /// As espécies com formas no catálogo, na ordem da Pokédex nacional.
+  late final List<CatalogSpecies> pokedexSpecies = () {
+    final list = [
+      for (final species in _species.values)
+        if (_formsOfSpecies[species.name] case final forms?
+            when forms.isNotEmpty)
+          CatalogSpecies(
+            name: species.name,
+            nationalNumber: species.nationalNumber,
+            generation: species.generation,
+            defaultForm: _defaultFormOf(species) ?? forms.first,
+            forms: forms,
+          ),
+    ];
+    // Sem número no fim; empate pelo nome, para a ordem ser estável.
+    int number(CatalogSpecies s) => s.nationalNumber ?? 1 << 30;
+    return list..sort(
+      (a, b) => number(a) == number(b)
+          ? a.name.compareTo(b.name)
+          : number(a).compareTo(number(b)),
+    );
+  }();
+
+  late final Map<String, CatalogSpecies> _pokedexSpeciesByName = {
+    for (final s in pokedexSpecies) s.name: s,
+  };
+
+  /// A espécie pelo nome (`vivillon`).
+  CatalogSpecies? speciesNamed(String name) => _pokedexSpeciesByName[name];
+
+  /// As gerações das espécies, na ordem em que estrearam.
+  late final List<String> pokedexGenerations = [
+    ...{for (final s in pokedexSpecies) s.generation},
+  ];
+
+  /// Os tipos da forma (`grass`, `poison`).
+  List<String> formTypes(int formId) => _forms[formId]?.types ?? const [];
+
+  /// As pokédex do jogo [group], na ordem do catálogo (a principal, as das
+  /// DLCs e as listas extras), cada uma com as espécies na ordem dela e o
+  /// número. Como no dex por jogo (#34), a espécie que já apareceu numa
+  /// pokédex anterior não se repete; a pokédex que fica vazia sai.
+  List<GameDexList> gameDexLists(String group) {
+    final seen = <String>{};
+    return [
+      for (final dex in _pokedexes)
+        if (dex.versionGroups.contains(group))
+          GameDexList(
+            label: dex.label,
+            labels: dex.labels,
+            dlc: dex.dlc != null,
+            entries: [
+              for (final name in _orderedEntries(dex))
+                if (_pokedexSpeciesByName[name] case final species?
+                    when seen.add(name))
+                  (species: species, number: dex.entries[name]),
+            ],
+          ),
+    ]..removeWhere((dex) => dex.entries.isEmpty);
+  }
+
   /// A forma padrão do Pokémon padrão da espécie.
   bool _isBaseForm(int formId) {
     final form = _forms[formId]!;
@@ -1448,4 +1511,47 @@ List<Choice> _withHisuiTag(List<Choice> balls) {
       else
         b,
   ];
+}
+
+/// Uma espécie na Pokédex de consulta (#448): o nome, o número nacional, a
+/// geração em que estreou, a forma que a representa e todas as formas.
+class CatalogSpecies {
+  const CatalogSpecies({
+    required this.name,
+    required this.nationalNumber,
+    required this.generation,
+    required this.defaultForm,
+    required this.forms,
+  });
+
+  final String name;
+  final int? nationalNumber;
+  final String generation;
+  final int defaultForm;
+  final List<int> forms;
+
+  String get displayName => prettifyName(name);
+
+  /// "#0666": o número nacional, como nas fichas.
+  String get dexNumber =>
+      nationalNumber == null ? '' : '#${'$nationalNumber'.padLeft(4, '0')}';
+
+  /// Registrada: há um espécime de qualquer forma dela em [ownedForms].
+  bool registeredIn(Set<int> ownedForms) => forms.any(ownedForms.contains);
+}
+
+/// Uma pokédex de um jogo na Pokédex de consulta: as espécies, na ordem
+/// dela, com o número (`null` nas listas extras).
+class GameDexList {
+  const GameDexList({
+    required this.label,
+    required this.labels,
+    required this.dlc,
+    required this.entries,
+  });
+
+  final String label;
+  final Map<String, String> labels;
+  final bool dlc;
+  final List<({CatalogSpecies species, int? number})> entries;
 }

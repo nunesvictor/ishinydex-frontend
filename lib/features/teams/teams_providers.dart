@@ -22,7 +22,8 @@ final FutureProviderFamily<List<Specimen>, int> formSpecimensProvider =
           ref.watch(teamRepositoryProvider).fetchSpecimensOfForm(formId),
     );
 
-/// As formas que têm espécime no inventário.
+/// As formas que têm espécime no inventário: a sinergia dos times e o
+/// "registrada" da Pokédex (#448).
 final FutureProvider<Set<int>> ownedFormsProvider =
     FutureProvider.autoDispose<Set<int>>(
       (ref) => ref.watch(teamRepositoryProvider).fetchOwnedForms(),
