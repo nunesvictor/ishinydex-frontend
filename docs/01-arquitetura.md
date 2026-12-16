@@ -39,23 +39,26 @@ que usa um **repositório**, que é uma interface. Por isso é possível:
 | --- | --- |
 | [lib/main.dart](../lib/main.dart) | Cria o `ProviderScope` e sobe o app |
 | [lib/app.dart](../lib/app.dart) | `MaterialApp.router`: tema claro/escuro, idioma pt-BR, rotas |
-| [lib/core/config/env.dart](../lib/core/config/env.dart) | Lê `API_BASE_URL` (absoluta ou relativa, ex.: `/api`) e `USE_FAKE_API` do `--dart-define` |
-| [lib/core/network/](../lib/core/network/) | `createDio` + `AuthInterceptor`, `AppFailure` (erros do DRF → mensagens), `Paginated<T>` |
-| [lib/core/router/app_router.dart](../lib/core/router/app_router.dart) | Rotas e redirecionamento de login |
+| [lib/core/config/env.dart](../lib/core/config/env.dart) | Lê os `--dart-define` (`LOCAL_DATA`, `CATALOG_URL`, `EMBEDDED_CATALOG`, `DROPBOX_APP_KEY`, `APP_VERSION`…) |
+| [lib/core/network/](../lib/core/network/) | `AppFailure` (os `Problem`s que a tela traduz) e `Paginated<T>`, no formato da antiga API, que o backend local mantém |
+| [lib/core/router/app_router.dart](../lib/core/router/app_router.dart) | Rotas (`Routes`) e a entrada pelo último dex usado (`homeLocation`) |
 | [lib/core/responsive/](../lib/core/responsive/) | `WindowSize` (breakpoints) e `AdaptiveShell` (NavigationBar/Rail, com Ajustes pela engrenagem no celular) |
 | [lib/core/theme/app_theme.dart](../lib/core/theme/app_theme.dart) | Tema Material 3 |
 | [lib/core/widgets/](../lib/core/widgets/) | `PokemonSprite` (imagem com fallback), `ProgressBadge`, views de loading/erro/vazio, diálogo de confirmação, `OriginMarkChip`/`OriginMarkIcon` (marca de origem), `ShinyIcon`/`AlphaIcon`/`GoIcon` (ícones do HOME com emoji de reserva), `SearchField` (busca em pílula), `MenuChip` (chip de filtro com menu) |
 | [lib/core/utils/origin_mark.dart](../lib/core/utils/origin_mark.dart) | `OriginMark`: slug da API → nome e ícone da marca de origem (a regra fica no backend) |
 | [assets/](../assets/) | Arquivos empacotados no app (`pubspec.yaml` → `flutter: assets:`); hoje, os ícones das marcas de origem (fonte em `assets/README.md`) |
-| [lib/features/auth/](../lib/features/auth/) | Login por token, armazenamento seguro do token, `AuthController` |
-| [lib/features/personal_dex/](../lib/features/personal_dex/) | Dexes, boxes, slots; depositar, editar e libertar (`SlotActions`) |
+| [lib/features/personal_dex/](../lib/features/personal_dex/) | Dexes, boxes, slots; depositar, editar e libertar (`SlotActions`); as últimas adições de cada dex (#447, `showRecentAdditions`), pela data do depósito (`Slot.depositedAt`) |
 | [lib/features/specimens/](../lib/features/specimens/) | Inventário (aba Espécimes), seletor de specimens para depósito, formulário de cadastro/edição (`ChoiceSelect`: select digitável com sprites), cadastro de treinador |
-| [lib/features/settings/](../lib/features/settings/) | Servidor atual e logout |
+| [lib/features/settings/](../lib/features/settings/) | Ajustes (seus dados e o sync, saves, shiny locks, idioma e tema) e "Sobre". No celular, abre pela engrenagem no topo de cada aba (`SettingsButton`, #448), sem lugar na barra |
+| [lib/features/pokedex/](../lib/features/pokedex/) | Pokédex de consulta (aba Pokédex, #448): a lista nacional, por geração ou pela pokédex de cada jogo, com filtros e busca, e a ficha da espécie com as formas. Só lê o catálogo (`pokedexSpecies`, `gameDexLists`); "registrada" é ter alguma forma da espécie (`ownedFormsProvider`) |
+| [lib/features/shiny_hunts/](../lib/features/shiny_hunts/) | Caçadas (aba Caçadas): contador, cronômetro, odds e o "Encontrei!" |
+| [lib/features/moves/](../lib/features/moves/) | Golpes de cada forma em cada jogo e a busca de golpes, do arquivo dos golpes (`MovesGate`) |
+| [lib/features/sync/](../lib/features/sync/) | Sync opcional com o Dropbox (`SyncController`) |
 | [lib/features/catalog/](../lib/features/catalog/) | Pacote do catálogo (`catalog.json`, gerado pelo backend): `Catalog` monta `FormRef`, `FormDetail`, opções e versões a partir dele, com as regras da API, e diz em que pokédex de cada jogo do HOME uma espécie está e em que versões dá para caçá-la (`pokedexesOf`, `huntableVersions`: exclusivos de versão e formas lançadas depois do jogo ficam de fora); carregado na inicialização com `CATALOG_URL` (`catalogOverrides`) |
-| [lib/features/local/](../lib/features/local/) | Modo local (`LOCAL_DATA`): o arquivo de dados (`LocalStore`, com `updatedAt` por registro e marcas de exclusão, nascidos por comparação a cada gravação; as marcas somem quando todos os aparelhos do sync já as receberam, pelas datas em `devices` e `arrived`, ou depois de 6 meses sem Dropbox), o armazenamento (`shared_preferences`) e o `SaveScheduler`. O backend é o `FakeBackend.local`, com as mesmas regras da API |
+| [lib/features/local/](../lib/features/local/) | Modo local (`LOCAL_DATA`): o arquivo de dados (`LocalStore`, hoje no schema 9, que trouxe a data do depósito em cada slot; com `updatedAt` por registro e marcas de exclusão, nascidos por comparação a cada gravação; as marcas somem quando todos os aparelhos do sync já as receberam, pelas datas em `devices` e `arrived`, ou depois de 6 meses sem Dropbox), o armazenamento (`shared_preferences`) e o `SaveScheduler`. O backend é o `FakeBackend.local`, com as mesmas regras da API |
 | [lib/features/teams/](../lib/features/teams/) | Team builder (aba Times, #231): times de até 6 presos a um jogo (`Team`, `TeamMember`), as regras dos stats e da exportação para o Showdown (`team_rules.dart`), a lista, o time (com o membro ao lado fora do compacto) e o editor do membro (`MemberEditor`); os golpes vêm do arquivo dos golpes (`MovesGate`) e os itens, do catálogo (`heldItemsIn`). Os times são o registro `teams` do arquivo de dados (schema 6). A sinergia (#374, `synergy.dart`) dá a nota de 0 a 100 (defesa 40, ataque 30, equilíbrio 30) com cada desconto, o Tera membro a membro e as sugestões de golpes e formas; a tela é a `SynergyPage`, aberta pelo cartão no time |
 | [lib/features/shiny_locks/](../lib/features/shiny_locks/) | Cadastro de shiny locks (Ajustes → Shiny locks): lista, criar, editar e apagar (`ShinyLockActions`) |
-| [lib/fake/fake_backend.dart](../lib/fake/fake_backend.dart) | Backend em memória que segue as mesmas regras da API real |
+| [lib/fake/fake_backend.dart](../lib/fake/fake_backend.dart) | O backend local: as regras de negócio, sobre os dados do aparelho (ou os de exemplo, na demonstração) |
 
 ## O caminho de um dado: da API até a tela
 

@@ -368,13 +368,15 @@ links diretos funcionam. Elas ficam em [`app_router.dart`](../lib/core/router/ap
 
 | URL | Tela |
 | --- | --- |
-| `/splash` | Carregando o token salvo |
-| `/login` | [`LoginPage`](../lib/features/auth/presentation/login_page.dart) |
+| `/` | Redireciona para o último dex usado (`homeLocation`), ou para a lista |
 | `/dexes` | [`DexListPage`](../lib/features/personal_dex/presentation/dex_list_page.dart) |
 | `/dexes/:dexId?box=&slot=` | [`DexDetailPage`](../lib/features/personal_dex/presentation/dex_detail_page.dart) (`box`/`slot` opcionais: abre naquela box com o slot selecionado) |
-| `/specimens` | [`SpecimensPage`](../lib/features/specimens/presentation/specimens_page.dart) (inventário) |
+| `/hunts`, `/hunts/dex/:dexId` | Caçadas; o dex aberto pela aba Caçadas |
+| `/specimens`, `/specimens/away` | [`SpecimensPage`](../lib/features/specimens/presentation/specimens_page.dart) (inventário) e os espécimes fora do HOME |
 | `/specimens/:specimenId` | [`SpecimenDetailPage`](../lib/features/specimens/presentation/specimen_detail.dart) (detalhe no compacto) |
-| `/settings` | [`SettingsPage`](../lib/features/settings/presentation/settings_page.dart) |
+| `/pokedex`, `/pokedex/species/:name` | [`PokedexPage`](../lib/features/pokedex/presentation/pokedex_page.dart) e a ficha da espécie (#448) |
+| `/teams`, `/teams/:teamId` (`/synergy`, `/members/:index`) | Times, o time, a sinergia e o membro |
+| `/settings` (`/saves`, `/shiny-locks`, `/sync`, `/about`) | [`SettingsPage`](../lib/features/settings/presentation/settings_page.dart) e as subpáginas |
 
 Conceitos:
 
@@ -382,21 +384,17 @@ Conceitos:
 - **`StatefulShellRoute.indexedStack`** mantém a "casca" com a barra de
   navegação ([`AdaptiveShell`](../lib/core/responsive/adaptive_shell.dart)) e
   preserva o estado de cada aba ao alternar entre elas.
-- **`redirect`** é chamado a cada navegação e decide se o usuário pode estar
-  ali. A função pura [`authRedirect`](../lib/core/router/app_router.dart)
-  implementa as regras: sem token vai para `/login`; com token, sai do
-  `/login`.
-- O `redirect` pode devolver um `String?` **ou** um `Future<String?>`
-  (`FutureOr`). O app só usa o `Future` ao entrar (saindo do login/splash):
-  `homeLocation` consulta a API para decidir qual dex abrir. Nas demais
-  navegações ele continua síncrono; se fosse sempre `async`, o splash nem
-  chegaria a ser desenhado enquanto o token é lido.
+- **`redirect`** desvia uma navegação para outra URL. O app só usa em dois
+  lugares: na entrada (`/`), onde `homeLocation` lê o último dex usado e
+  devolve um `Future<String>` (o `redirect` aceita `FutureOr`), e no atalho
+  antigo `/dexes/:dexId/hunts`, que leva às caçadas daquele dex.
+- **Ordem da barra (#448):** as ramificações do `StatefulShellRoute` vão na
+  ordem dos destinos de `shellDestinations` (PersonalDex, Caçadas, Espécimes,
+  Pokédex, Times, Ajustes), porque o shell liga um ao outro pelo índice. No
+  celular, Ajustes some da barra e abre pela engrenagem (`ShellScope`).
 - **`ValueKey(dexId)`** na `DexDetailPage`: ao ir de `/dexes/1` para
   `/dexes/2`, a chave diferente faz o Flutter criar um `State` novo (box e
   seleção zeradas) em vez de reaproveitar o do dex anterior.
-- **`refreshListenable`** faz o router reavaliar o `redirect` quando o estado
-  de login muda. Por isso, ao fazer logout (ou quando a API responde 401), o
-  app volta sozinho para o login.
 
 Para diálogos e *bottom sheets* usamos o `Navigator` "clássico"
 (`showDialog`, `showModalBottomSheet`, `Navigator.of(context).push/pop`).
