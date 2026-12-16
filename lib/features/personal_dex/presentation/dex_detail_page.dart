@@ -23,6 +23,7 @@ import 'package:ishinydex/features/personal_dex/presentation/widgets/dex_update.
 import 'package:ishinydex/features/personal_dex/presentation/widgets/form_info_tabs.dart';
 import 'package:ishinydex/features/personal_dex/presentation/widgets/generation_progress.dart';
 import 'package:ishinydex/features/personal_dex/presentation/widgets/neighbor_box_precache.dart';
+import 'package:ishinydex/features/personal_dex/presentation/widgets/recent_additions.dart';
 import 'package:ishinydex/features/personal_dex/presentation/widgets/slot_detail_panel.dart';
 import 'package:ishinydex/features/personal_dex/presentation/widgets/slot_navigation.dart';
 import 'package:ishinydex/features/personal_dex/presentation/widgets/slot_search.dart';
@@ -365,6 +366,7 @@ class _DexDetailPageState extends ConsumerState<DexDetailPage> {
           DexMenu(
             dex: dex,
             onShowProgress: _openGenerations,
+            onShowRecent: () => _openRecent(dex),
             onAutoDeposit: () => _autoDeposit(dex),
           ),
       ],
@@ -694,6 +696,12 @@ class _DexDetailPageState extends ConsumerState<DexDetailPage> {
     if (index < 0) return;
     _selectBox(index);
     _pageController?.jumpToPage(index);
+  }
+
+  /// Últimas adições (#447); tocar numa casa leva até ela, como a busca.
+  Future<void> _openRecent(PersonalDex dex) async {
+    final slot = await showRecentAdditions(context, dex: dex);
+    if (slot != null && mounted) _goToSlot(slot);
   }
 
   void _selectBox(int index) => setState(() {

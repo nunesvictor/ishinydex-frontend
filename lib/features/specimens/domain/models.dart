@@ -710,7 +710,10 @@ enum SpecimenOrdering {
   national('national'),
   capturedDesc('-captured_at'),
   capturedAsc('captured_at'),
-  createdDesc('-created_at');
+  createdDesc('-created_at'),
+
+  /// Depositados recentemente (#447): sem data no fim.
+  depositedDesc('-deposited_at');
 
   SpecimenOrdering(this.param);
 

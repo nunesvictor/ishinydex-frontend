@@ -346,6 +346,7 @@ void main() {
                   DexMenu(
                     dex: dex,
                     onShowProgress: () {},
+                    onShowRecent: () {},
                     onAutoDeposit: () {},
                   ),
                 ],

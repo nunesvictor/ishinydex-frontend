@@ -10,7 +10,15 @@ import 'package:ishinydex/features/personal_dex/personal_dex_providers.dart';
 import 'package:ishinydex/features/personal_dex/presentation/widgets/dex_update.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum _DexMenuAction { update, progress, autoDeposit, moves, edit, delete }
+enum _DexMenuAction {
+  update,
+  progress,
+  recent,
+  autoDeposit,
+  moves,
+  edit,
+  delete,
+}
 
 /// Menu "⋮" da barra do dex: progresso por geração, buscar golpes (#369),
 /// editar (nome e shiny dex) e apagar. Fica num menu, e não em mais ícones, para o nome do dex
@@ -19,12 +27,16 @@ class DexMenu extends ConsumerWidget {
   const DexMenu({
     required this.dex,
     required this.onShowProgress,
+    required this.onShowRecent,
     required this.onAutoDeposit,
     super.key,
   });
 
   final PersonalDex dex;
   final VoidCallback onShowProgress;
+
+  /// As últimas adições (#447).
+  final VoidCallback onShowRecent;
   final VoidCallback onAutoDeposit;
 
   @override
@@ -38,6 +50,7 @@ class DexMenu extends ConsumerWidget {
       onSelected: (action) => switch (action) {
         _DexMenuAction.update => showDexUpdateSheet(context, dex),
         _DexMenuAction.progress => onShowProgress(),
+        _DexMenuAction.recent => onShowRecent(),
         _DexMenuAction.autoDeposit => onAutoDeposit(),
         _DexMenuAction.moves => openMoveSearch(context),
         _DexMenuAction.edit => showEditDexDialog(context, dex),
@@ -57,6 +70,13 @@ class DexMenu extends ConsumerWidget {
           child: ListTile(
             leading: const Icon(Icons.bar_chart),
             title: Text(context.l10n.progressByGeneration),
+          ),
+        ),
+        PopupMenuItem(
+          value: _DexMenuAction.recent,
+          child: ListTile(
+            leading: const Icon(Icons.history),
+            title: Text(context.l10n.recentAdditions),
           ),
         ),
         PopupMenuItem(

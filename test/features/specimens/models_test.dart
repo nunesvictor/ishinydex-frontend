@@ -250,6 +250,7 @@ void main() {
       '-captured_at',
       'captured_at',
       '-created_at',
+      '-deposited_at',
     ]);
   });
 

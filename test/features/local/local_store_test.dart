@@ -397,7 +397,7 @@ void main() {
   });
 
   test(
-    'arquivo do 7 (sem o idioma do save) abre e regrava no 8 (#411)',
+    'arquivo do 7 (sem o idioma do save) abre e regrava no atual (#411)',
     () async {
       storage.data = jsonEncode({
         'kind': LocalStore.kind,
@@ -423,7 +423,7 @@ void main() {
           {'id': 1, 'trainer': 1, 'label': '', 'language': 'en'},
         ],
       }, catalog: 'c');
-      expect(saved()['schemaVersion'], 8);
+      expect(saved()['schemaVersion'], LocalStore.schemaVersion);
       expect((savedRecords('saves').single as Map)['language'], 'en');
     },
   );

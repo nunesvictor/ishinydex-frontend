@@ -93,6 +93,10 @@ abstract class Slot with _$Slot {
     FormRef? form,
     SpecimenSummary? specimen,
     @Default(false) bool isShinyDisplay,
+
+    /// Quando o espécime entrou na casa (#447); `null` sem espécime ou numa
+    /// casa preenchida antes do schema 9.
+    DateTime? depositedAt,
   }) = _Slot;
 
   const Slot._();
@@ -327,6 +331,11 @@ abstract class BoxSummary with _$BoxSummary {
 
   bool get isComplete => total > 0 && registered >= total;
 }
+
+/// As últimas adições do dex (#447): as casas com data de depósito, da mais
+/// recente para a mais antiga, e quantas casas preenchidas não têm data
+/// (as de antes do schema 9), que ficam de fora.
+typedef RecentAdditions = ({List<Slot> slots, int undated});
 
 /// Progresso do dex numa geração (`GET /personal-dexes/{id}/generations/`).
 @freezed

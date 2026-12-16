@@ -12,7 +12,7 @@ typedef Records = Map<String, List<Map<String, dynamic>>>;
 /// exportar/importar e do sync:
 ///
 /// ```json
-/// {"schemaVersion": 8, "kind": "ishinydex-data", "catalog": "...",
+/// {"schemaVersion": 9, "kind": "ishinydex-data", "catalog": "...",
 ///  "savedAt": "...", "records": {"specimens": [{..., "updatedAt": "..."}]},
 ///  "deleted": {"specimens": {"123": "..."}},
 ///  "devices": {"<aparelho>": "..."}, "arrived": {"specimens": {"123": "..."}}}
@@ -38,10 +38,11 @@ class LocalStore {
   /// descartaria os `teams` ao regravar. O 7 trouxe a limpeza das exclusões
   /// (#393): um app antigo descartaria o `devices` e o `arrived` e, sem eles,
   /// a limpeza apagaria marcas que ele ainda não recebeu. O 8 trouxe o
-  /// idioma do save (#411), pelo mesmo motivo do 2. Os anteriores são
+  /// idioma do save (#411), pelo mesmo motivo do 2. O 9 trouxe a data do
+  /// depósito na casa (#447), também pelo mesmo motivo. Os anteriores são
   /// lidos; o "veio do GO" de antes do 5 passa para o GO como jogo ao
   /// carregar (`migrateGoRecords`).
-  static const schemaVersion = 8;
+  static const schemaVersion = 9;
   static const kind = 'ishinydex-data';
 
   final LocalDataStorage storage;
