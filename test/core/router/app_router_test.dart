@@ -69,10 +69,10 @@ void main() {
         'Pokédex',
         'Times',
       ]);
-      // A Pokédex, por enquanto só a aba.
+      // A Pokédex (sem o catálogo, no seed fixo, só o aviso).
       await tester.tap(find.text('Pokédex'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('a caminho'), findsOneWidget);
+      expect(find.textContaining('precisa do catálogo'), findsOneWidget);
 
       // A engrenagem abre Ajustes sem a barra; voltar leva à última aba.
       await tester.tap(find.byTooltip('Ajustes'));
@@ -81,7 +81,7 @@ void main() {
       expect(find.byType(NavigationBar), findsNothing);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      expect(find.textContaining('a caminho'), findsOneWidget);
+      expect(find.textContaining('precisa do catálogo'), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
 
       // A engrenagem está no topo de cada aba.
