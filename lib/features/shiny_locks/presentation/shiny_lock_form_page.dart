@@ -158,7 +158,12 @@ class _ShinyLockFormPageState extends ConsumerState<ShinyLockFormPage> {
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: Text(context.l10n.shinyLockActive),
-                subtitle: Text(context.l10n.shinyLockInactiveHint),
+                // O texto segue a chave (#446).
+                subtitle: Text(
+                  _active
+                      ? context.l10n.shinyLockActiveHint
+                      : context.l10n.shinyLockInactiveHint,
+                ),
                 value: _active,
                 onChanged: (value) => setState(() => _active = value),
               ),

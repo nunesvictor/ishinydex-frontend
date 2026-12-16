@@ -143,7 +143,8 @@ class _SpecimenFormState extends ConsumerState<SpecimenForm> {
     ),
     (null, null) => SpecimenDraft(
       form: widget.form.id,
-      isShiny: widget.initialShiny,
+      // Forma shiny locked começa sem shiny, mesmo vinda de casa shiny (#446).
+      isShiny: widget.initialShiny && !widget.form.isShinylocked,
     ),
   });
 
@@ -227,10 +228,13 @@ class _SpecimenFormState extends ConsumerState<SpecimenForm> {
               ),
             ),
             if (form.isShinylocked)
-              Text(
-                context.l10n.shinyLockedWarning,
-                style: TextStyle(color: theme.colorScheme.error),
-                textAlign: TextAlign.center,
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 12),
+                child: Text(
+                  context.l10n.shinyLockedWarning,
+                  style: TextStyle(color: theme.colorScheme.error),
+                  textAlign: TextAlign.center,
+                ),
               ),
             if (_error != null)
               Padding(
@@ -327,8 +331,11 @@ class _SpecimenFormState extends ConsumerState<SpecimenForm> {
               secondary: const ShinyIcon(size: 24, semanticLabel: null),
               title: Text(context.l10n.markShiny),
               value: _draft.isShiny,
-              onChanged: (v) =>
-                  setState(() => _draft = _draft.copyWith(isShiny: v)),
+              // Shiny locked (#446): dá para desligar um shiny que já
+              // existia, mas não para ligar.
+              onChanged: form.isShinylocked && !_draft.isShiny
+                  ? null
+                  : (v) => setState(() => _draft = _draft.copyWith(isShiny: v)),
             ),
             ?_huntQuestion(),
             ?_huntRecord(),

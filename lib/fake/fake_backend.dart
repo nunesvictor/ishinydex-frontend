@@ -2259,6 +2259,7 @@ class FakeBackend
     }
     _validateAbility(form, draft.ability);
     _validateGender(form, draft.gender);
+    if (draft.isShiny) _validateNotShinyLocked(form.id);
     final hunt = _validHunt(draft);
     final id = _newId(_specimens.keys);
     final specimen = Specimen(
@@ -2402,6 +2403,11 @@ class FakeBackend
         when !_alphaAllowed(result.form, result.originMark)) {
       return result.copyWith(isAlpha: s.isAlpha);
     }
+    // Nem shiny em forma shiny locked (#446).
+    if (c.isShiny case SetTo(value: true)
+        when !s.isShiny && _lockOf(s.form) == ShinyLockType.unobtainable) {
+      return result.copyWith(isShiny: false, hunt: null);
+    }
     return result;
   }
 
@@ -2439,6 +2445,16 @@ class FakeBackend
       !catalog!.hasAlphaForms ||
       catalog!.canBeAlpha(formId, mark);
 
+  /// Forma com lock "Shiny locked" ativo não aceita shiny (#446). O lock é
+  /// do usuário: se sair um shiny dela, ele desativa o lock em Ajustes.
+  void _validateNotShinyLocked(int formId) {
+    if (_lockOf(formId) == ShinyLockType.unobtainable) {
+      throw const ValidationFailure({
+        'is_shiny': [Problem.shinyLocked()],
+      });
+    }
+  }
+
   void _validateAlpha(Specimen specimen) {
     if (specimen.isAlpha &&
         !_alphaAllowed(specimen.form, specimen.originMark)) {
@@ -2475,6 +2491,10 @@ class FakeBackend
     }
     _validateAbility(_forms[specimen.form]!, draft.ability);
     _validateGender(_forms[specimen.form]!, draft.gender);
+    // Um shiny que já existia continua válido; só não dá para religar (#446).
+    if (draft.isShiny && !specimen.isShiny) {
+      _validateNotShinyLocked(specimen.form);
+    }
     final hunt = _validHunt(draft);
     final edited = specimen.copyWith(
       nickname: draft.nickname,

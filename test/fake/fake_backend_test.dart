@@ -18,6 +18,14 @@ Matcher _validation(String field) => throwsA(
 /// Os textos em pt-BR, sem montar uma tela.
 final AppLocalizations _pt = lookupAppLocalizations(const Locale('pt'));
 
+const _victini = FormRef(
+  id: 1,
+  name: 'victini',
+  pokeapiId: 1,
+  spriteUrl: '',
+  shinySpriteUrl: '',
+);
+
 void main() {
   late FakeBackend backend;
 
@@ -1474,6 +1482,95 @@ void main() {
       await expectLater(
         fake.updateShinyLock(keldeo.id, const ShinyLockDraft()),
         throwsA(isA<NotFoundFailure>()),
+      );
+    });
+
+    test('shiny locked não aceita shiny (#446)', () async {
+      final fake = FakeBackend()
+        ..addForm(id: 1, name: 'victini')
+        ..addForm(id: 2, name: 'keldeo');
+      // Um shiny que já existia antes do lock.
+      final old = await fake.fetchSpecimen(
+        fake.addSpecimen(formId: 1, isShiny: true),
+      );
+      final plain = await fake.fetchSpecimen(fake.addSpecimen(formId: 1));
+      final lock = await fake.createShinyLock(
+        const ShinyLockDraft(caption: 'Victini', forms: [_victini]),
+      );
+      final refused = throwsA(
+        isA<ValidationFailure>().having(
+          (f) => f.errorsFor('is_shiny'),
+          'is_shiny',
+          [const Problem.shinyLocked()],
+        ),
+      );
+      await expectLater(
+        fake.create(const SpecimenDraft(form: 1, isShiny: true)),
+        refused,
+      );
+      expect((await fake.create(const SpecimenDraft(form: 1))).isShiny, false);
+      // Ligar o shiny num espécime que não era: recusado.
+      await expectLater(
+        fake.update(
+          plain.id,
+          SpecimenDraft.fromSpecimen(plain).copyWith(isShiny: true),
+        ),
+        refused,
+      );
+      // O shiny antigo continua editável e pode ser desligado...
+      final kept = await fake.update(
+        old.id,
+        SpecimenDraft.fromSpecimen(old).copyWith(nickname: 'x'),
+      );
+      expect(kept.isShiny, true);
+      final off = await fake.update(
+        old.id,
+        SpecimenDraft.fromSpecimen(kept).copyWith(isShiny: false),
+      );
+      expect(off.isShiny, false);
+      // ...mas não religado.
+      await expectLater(
+        fake.update(
+          old.id,
+          SpecimenDraft.fromSpecimen(off).copyWith(isShiny: true),
+        ),
+        refused,
+      );
+      // O lote pula quem é shiny locked e marca o resto.
+      final other = fake.addSpecimen(formId: 2);
+      await fake.bulkUpdate(
+        ids: [plain.id, other],
+        changes: const SpecimenChanges(isShiny: SetTo(true)),
+      );
+      expect((await fake.fetchSpecimen(plain.id)).isShiny, false);
+      expect((await fake.fetchSpecimen(other)).isShiny, true);
+
+      // "Só por distribuição" e lock inativo não bloqueiam.
+      await fake.updateShinyLock(
+        lock.id,
+        const ShinyLockDraft(
+          caption: 'Victini',
+          lockType: ShinyLockType.distroOnly,
+          forms: [_victini],
+        ),
+      );
+      expect(
+        (await fake.create(const SpecimenDraft(form: 1, isShiny: true)))
+            .isShiny,
+        true,
+      );
+      await fake.updateShinyLock(
+        lock.id,
+        const ShinyLockDraft(
+          caption: 'Victini',
+          active: false,
+          forms: [_victini],
+        ),
+      );
+      expect(
+        (await fake.create(const SpecimenDraft(form: 1, isShiny: true)))
+            .isShiny,
+        true,
       );
     });
 
