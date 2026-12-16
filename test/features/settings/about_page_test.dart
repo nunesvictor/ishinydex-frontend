@@ -85,8 +85,7 @@ void main() {
 
   testWidgets('Ajustes → Sobre', (tester) async {
     await pumpFullApp(tester, size: compactSize);
-    await tester.tap(find.text('Ajustes'));
-    await tester.pumpAndSettle();
+    await openSettingsTab(tester);
     await tester.ensureVisible(find.text('Sobre o iShinyDex'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sobre o iShinyDex'));

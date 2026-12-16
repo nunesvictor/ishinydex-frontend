@@ -93,8 +93,7 @@ void main() {
   }
 
   Future<void> openSync(WidgetTester tester) async {
-    await tester.tap(find.text('Ajustes'));
-    await tester.pumpAndSettle();
+    await openSettingsTab(tester);
     await tester.tap(find.text('Sincronização'));
     await tester.pumpAndSettle();
   }
@@ -149,8 +148,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, env: const Env(localData: true));
-    await tester.tap(find.text('Ajustes'));
-    await tester.pumpAndSettle();
+    await openSettingsTab(tester);
     expect(find.text('Exportar dados'), findsOneWidget);
     expect(find.text('Sincronização'), findsNothing);
   });
@@ -435,7 +433,7 @@ void main() {
 
     testWidgets('em inglês', (tester) async {
       await pumpApp(tester, language: AppLanguage.en);
-      await tester.tap(find.text('Settings'));
+      await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sync'));
       await tester.pumpAndSettle();
@@ -460,8 +458,7 @@ void main() {
     expect(dropbox.file, isNotNull);
     // Em dia: sem selo na navegação.
     expect(find.byType(Badge), findsNothing);
-    await tester.tap(find.text('Ajustes'));
-    await tester.pumpAndSettle();
+    await openSettingsTab(tester);
     expect(find.text('Sincronizado agora há pouco'), findsOneWidget);
     expect(find.byIcon(Icons.cloud_done_outlined), findsOneWidget);
     await tester.tap(find.text('Sincronização'));
@@ -491,8 +488,7 @@ void main() {
       expect(find.bySemanticsLabel(RegExp('com erro')), findsOneWidget);
 
       // Em Ajustes, a linha da sincronização mostra o erro.
-      await tester.tap(find.text('Ajustes'));
-      await tester.pumpAndSettle();
+      await openSettingsTab(tester);
       final tile = tester.widget<ListTile>(
         find.widgetWithText(ListTile, 'Sincronização'),
       );

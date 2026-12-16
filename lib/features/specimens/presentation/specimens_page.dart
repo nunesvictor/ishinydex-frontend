@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
 import 'package:ishinydex/core/network/app_failure.dart';
+import 'package:ishinydex/core/responsive/adaptive_shell.dart';
 import 'package:ishinydex/core/responsive/breakpoints.dart';
 import 'package:ishinydex/core/router/app_router.dart';
 import 'package:ishinydex/core/theme/version_colors.dart';
@@ -217,6 +218,7 @@ class _SpecimensPageState extends ConsumerState<SpecimensPage> {
                   onPressed: () => context.go(Routes.away),
                   icon: const Icon(Icons.flight_takeoff),
                 ),
+                const SettingsButton(),
               ],
             ),
       // Nas telas maiores, o botão fica embaixo da lista (à esquerda): à

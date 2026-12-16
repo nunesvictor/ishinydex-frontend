@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
 import 'package:ishinydex/core/network/app_failure.dart';
+import 'package:ishinydex/core/responsive/adaptive_shell.dart';
 import 'package:ishinydex/core/router/app_router.dart';
 import 'package:ishinydex/core/widgets/async_views.dart';
 import 'package:ishinydex/core/widgets/pokemon_sprite.dart';
@@ -22,7 +23,10 @@ class TeamsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.navTeams)),
+      appBar: AppBar(
+        title: Text(l10n.navTeams),
+        actions: const [SettingsButton()],
+      ),
       body: MovesGate.page(
         builder: (data, catalog) => switch (ref.watch(teamsProvider)) {
           AsyncData(value: final teams) when teams.isEmpty => _Empty(

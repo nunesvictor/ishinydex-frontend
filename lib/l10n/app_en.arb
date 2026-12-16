@@ -172,6 +172,8 @@
   "@gamePair": {"placeholders": {"first": {"type": "String", "example": "Sword"}, "second": {"type": "String", "example": "Shield"}}},
   "navPersonalDex": "PersonalDex",
   "navSpecimens": "Specimens",
+  "navPokedex": "Pokédex",
+  "pokedexComingSoon": "The reference Pokédex is on its way: national, by generation and by game.",
   "updateAvailable": "A new version of iShinyDex is available.",
   "reload": "Reload",
   "markShiny": "Shiny",

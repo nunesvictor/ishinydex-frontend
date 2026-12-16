@@ -42,7 +42,7 @@ que usa um **repositório**, que é uma interface. Por isso é possível:
 | [lib/core/config/env.dart](../lib/core/config/env.dart) | Lê `API_BASE_URL` (absoluta ou relativa, ex.: `/api`) e `USE_FAKE_API` do `--dart-define` |
 | [lib/core/network/](../lib/core/network/) | `createDio` + `AuthInterceptor`, `AppFailure` (erros do DRF → mensagens), `Paginated<T>` |
 | [lib/core/router/app_router.dart](../lib/core/router/app_router.dart) | Rotas e redirecionamento de login |
-| [lib/core/responsive/](../lib/core/responsive/) | `WindowSize` (breakpoints) e `AdaptiveShell` (NavigationBar/Rail) |
+| [lib/core/responsive/](../lib/core/responsive/) | `WindowSize` (breakpoints) e `AdaptiveShell` (NavigationBar/Rail, com Ajustes pela engrenagem no celular) |
 | [lib/core/theme/app_theme.dart](../lib/core/theme/app_theme.dart) | Tema Material 3 |
 | [lib/core/widgets/](../lib/core/widgets/) | `PokemonSprite` (imagem com fallback), `ProgressBadge`, views de loading/erro/vazio, diálogo de confirmação, `OriginMarkChip`/`OriginMarkIcon` (marca de origem), `ShinyIcon`/`AlphaIcon`/`GoIcon` (ícones do HOME com emoji de reserva), `SearchField` (busca em pílula), `MenuChip` (chip de filtro com menu) |
 | [lib/core/utils/origin_mark.dart](../lib/core/utils/origin_mark.dart) | `OriginMark`: slug da API → nome e ícone da marca de origem (a regra fica no backend) |
@@ -621,7 +621,11 @@ Exemplo: uma tela que lista **todos os specimens**.
    `StatefulShellBranch` e um item em `shellDestinations`
    ([adaptive_shell.dart](../lib/core/responsive/adaptive_shell.dart)), na
    mesma posição (o índice liga um ao outro); confira o
-   `settingsDestination`, que aponta o índice de Ajustes.
+   `settingsDestination`, que aponta o índice de Ajustes. Ajustes é sempre o
+   último: no celular, ele fica fora da barra de baixo (o Material recomenda
+   no máximo 5 destinos) e abre pela engrenagem `SettingsButton`, que cada
+   aba põe nas `actions` do AppBar, com um "voltar" para a última aba (#448).
+   No PC, ele fica no fim da barra lateral.
 6. **Testes**: teste do repositório HTTP com `http_mock_adapter`, teste do
    `FakeBackend` e teste de widget da tela em tamanho compacto e expandido.
    Rode `flutter test --coverage && dart run tool/check_coverage.dart`.

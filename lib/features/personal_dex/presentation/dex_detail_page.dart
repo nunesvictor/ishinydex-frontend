@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
 import 'package:ishinydex/core/network/app_failure.dart';
+import 'package:ishinydex/core/responsive/adaptive_shell.dart';
 import 'package:ishinydex/core/responsive/breakpoints.dart';
 import 'package:ishinydex/core/router/app_router.dart';
 import 'package:ishinydex/core/utils/format.dart';
@@ -367,6 +368,7 @@ class _DexDetailPageState extends ConsumerState<DexDetailPage> {
             onShowProgress: _openGenerations,
             onAutoDeposit: () => _autoDeposit(dex),
           ),
+        const SettingsButton(),
       ],
     );
   }

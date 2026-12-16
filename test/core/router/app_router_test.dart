@@ -49,6 +49,66 @@ void main() {
     expect(find.byType(GridView), findsOneWidget);
   });
 
+  group('navegação (#448)', () {
+    List<String> labels(WidgetTester tester) => [
+      for (final d
+          in tester
+              .widget<NavigationBar>(find.byType(NavigationBar))
+              .destinations)
+        (d as NavigationDestination).label,
+    ];
+
+    testWidgets('celular: 5 abas na ordem, Ajustes pela engrenagem', (
+      tester,
+    ) async {
+      await pumpFullApp(tester, size: compactSize);
+      expect(labels(tester), [
+        'PersonalDex',
+        'Caçadas',
+        'Espécimes',
+        'Pokédex',
+        'Times',
+      ]);
+      // A Pokédex, por enquanto só a aba.
+      await tester.tap(find.text('Pokédex'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('a caminho'), findsOneWidget);
+
+      // A engrenagem abre Ajustes sem a barra; voltar leva à última aba.
+      await tester.tap(find.byTooltip('Ajustes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sobre o iShinyDex'), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('a caminho'), findsOneWidget);
+      expect(find.byType(NavigationBar), findsOneWidget);
+
+      // A engrenagem está no topo de cada aba.
+      for (final tab in ['Caçadas', 'Espécimes', 'Times', 'PersonalDex']) {
+        await tester.tap(find.text(tab).last);
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Ajustes'), findsOneWidget, reason: tab);
+      }
+    });
+
+    testWidgets('PC: Ajustes no fim da barra lateral, sem engrenagem', (
+      tester,
+    ) async {
+      await pumpFullApp(tester);
+      final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+      expect(rail.destinations, hasLength(6));
+      expect(
+        tester.getTopLeft(find.text('Ajustes')).dy,
+        greaterThan(tester.getTopLeft(find.text('Times')).dy),
+      );
+      expect(find.byTooltip('Ajustes'), findsNothing);
+      await tester.tap(find.text('Ajustes'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BackButton), findsNothing);
+    });
+  });
+
   testWidgets('falha ao decidir o dex inicial cai na lista', (tester) async {
     final repository = MockPersonalDexRepository();
     var calls = 0;

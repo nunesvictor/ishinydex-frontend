@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:ishinydex/core/config/env.dart';
 import 'package:ishinydex/core/l10n/app_language.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
+import 'package:ishinydex/core/responsive/adaptive_shell.dart';
 import 'package:ishinydex/core/responsive/breakpoints.dart';
 import 'package:ishinydex/core/router/app_router.dart';
 import 'package:ishinydex/core/theme/app_theme_mode.dart';
@@ -18,7 +19,12 @@ class SettingsPage extends ConsumerWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.settingsTitle)),
+      // No compacto, Ajustes fica fora da barra de baixo (#448): volta para
+      // a última aba pelo botão do topo.
+      appBar: AppBar(
+        leading: settingsBackButton(context),
+        title: Text(l10n.settingsTitle),
+      ),
       body: ListView(
         children: [
           const LocalDataTiles(),
