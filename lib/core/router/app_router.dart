@@ -7,6 +7,7 @@ import 'package:ishinydex/features/personal_dex/presentation/dex_detail_page.dar
 import 'package:ishinydex/features/personal_dex/presentation/dex_list_page.dart';
 import 'package:ishinydex/features/personal_dex/presentation/hunts_page.dart';
 import 'package:ishinydex/features/personal_dex/presentation/widgets/form_info_tabs.dart';
+import 'package:ishinydex/features/pokedex/presentation/pokedex_page.dart';
 import 'package:ishinydex/features/settings/presentation/about_page.dart';
 import 'package:ishinydex/features/settings/presentation/settings_page.dart';
 import 'package:ishinydex/features/shiny_locks/presentation/shiny_locks_page.dart';
@@ -81,6 +82,8 @@ abstract final class Routes {
   ).toString();
 
   static String specimen(int id) => '$specimens/$id';
+
+  static const pokedex = '/pokedex';
 
   /// A aba Times (#231).
   static const teams = '/teams';
@@ -193,6 +196,16 @@ final routerProvider = Provider<GoRouter>((ref) {
                     ),
                   ),
                 ],
+              ),
+            ],
+          ),
+          // Pokédex (#448), entre Espécimes e Times: a mesma ordem de
+          // `shellDestinations`.
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.pokedex,
+                builder: (context, state) => const PokedexPage(),
               ),
             ],
           ),

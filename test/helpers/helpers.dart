@@ -174,3 +174,11 @@ Finder byTooltip(String message) => find.byWidgetPredicate(
     _ => false,
   },
 );
+
+/// Abre Ajustes (#448): no compacto, pela engrenagem no topo da aba; nos
+/// demais tamanhos, pela barra lateral.
+Future<void> openSettingsTab(WidgetTester tester) async {
+  final gear = find.byTooltip('Ajustes');
+  await tester.tap(gear.evaluate().isEmpty ? find.text('Ajustes') : gear);
+  await tester.pumpAndSettle();
+}

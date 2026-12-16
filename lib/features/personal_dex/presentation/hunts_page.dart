@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
+import 'package:ishinydex/core/responsive/adaptive_shell.dart';
 import 'package:ishinydex/core/router/app_router.dart';
 import 'package:ishinydex/core/theme/version_colors.dart';
 import 'package:ishinydex/core/utils/format.dart';
@@ -197,7 +198,10 @@ class _HuntsPageState extends ConsumerState<HuntsPage>
     // Sem shiny dex, não há Faltam de onde começar.
     final hasDex = _shinyDexes?.isNotEmpty ?? true;
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.huntsTitle)),
+      appBar: AppBar(
+        title: Text(context.l10n.huntsTitle),
+        actions: const [SettingsButton()],
+      ),
       floatingActionButton: tab == HuntsTab.active
           ? const StartHuntButton()
           : null,

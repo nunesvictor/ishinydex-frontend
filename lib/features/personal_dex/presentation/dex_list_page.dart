@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
+import 'package:ishinydex/core/responsive/adaptive_shell.dart';
 import 'package:ishinydex/core/router/app_router.dart';
 import 'package:ishinydex/core/widgets/async_views.dart';
 import 'package:ishinydex/core/widgets/mark_icons.dart';
@@ -19,7 +20,10 @@ class DexListPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dexes = ref.watch(dexListProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.navPersonalDex)),
+      appBar: AppBar(
+        title: Text(context.l10n.navPersonalDex),
+        actions: const [SettingsButton()],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         // As abas ficam vivas juntas: cada botão precisa da sua hero tag.
         heroTag: 'new-dex',
