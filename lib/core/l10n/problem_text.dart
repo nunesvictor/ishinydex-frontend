@@ -34,6 +34,7 @@ extension ProblemText on AppLocalizations {
     HuntUnitNotOfMethodProblem() => problemHuntUnitNotOfMethod,
     HuntStartAfterCaptureProblem() => problemHuntStartAfterCapture,
     AlphaNotAllowedProblem() => problemAlphaNotAllowed,
+    ShinyLockedProblem() => problemShinyLocked,
     InvalidLinkProblem() => problemInvalidLink,
     NegativeCountProblem() => problemNegativeCount,
     InvalidChainProblem() => problemInvalidChain,

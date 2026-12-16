@@ -125,7 +125,16 @@ void main() {
       expect(find.textContaining('por distribuição (evento)'), findsOneWidget);
       await _tap(tester, find.text('Shiny locked'));
       expect(find.textContaining('Não existe shiny'), findsOneWidget);
+      // O texto embaixo de "Ativo" segue a chave (#446).
+      expect(
+        find.text('Ativo, o lock vale nas caçadas e no cadastro.'),
+        findsOneWidget,
+      );
       await _tap(tester, find.text('Ativo'));
+      expect(
+        find.text('Inativo, o lock não vale nas caçadas.'),
+        findsOneWidget,
+      );
       await _tap(tester, find.text('Salvar'));
       expect(find.text('Shiny lock salvo.'), findsOneWidget);
       // Inativo: esmaecido, com o selo, e sem efeito na forma.

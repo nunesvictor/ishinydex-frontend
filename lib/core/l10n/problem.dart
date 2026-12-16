@@ -43,6 +43,9 @@ sealed class Problem with _$Problem {
 
   /// Alfa só com marca de Hisui ou Lumiose e forma que pode ser alfa (#362).
   const factory Problem.alphaNotAllowed() = AlphaNotAllowedProblem;
+
+  /// Forma com shiny lock "Shiny locked" ativo: não existe shiny dela (#446).
+  const factory Problem.shinyLocked() = ShinyLockedProblem;
   const factory Problem.notAnEvolution() = NotAnEvolutionProblem;
   const factory Problem.invalidAbility() = InvalidAbilityProblem;
 

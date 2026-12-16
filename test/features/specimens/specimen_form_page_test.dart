@@ -24,6 +24,10 @@ final _form = FormRef.fromJson(
   registeredSlotJson['form'] as Map<String, dynamic>,
 );
 
+const _lockedText =
+    'Esta forma é shiny locked: não existe shiny dela. '
+    'Se não for o caso, desative o lock em Ajustes → Shiny locks.';
+
 void main() {
   late MockSpecimenRepository repository;
 
@@ -455,7 +459,79 @@ void main() {
     expect(find.text('Dados inválidos.'), findsOneWidget);
     await tester.tap(find.text('Tentar novamente'));
     await tester.pumpAndSettle();
-    expect(find.text('Atenção: esta forma é shiny-locked.'), findsOneWidget);
+    expect(find.text(_lockedText), findsOneWidget);
+  });
+
+  group('shiny locked (#446)', () {
+    SwitchListTile shinySwitch(WidgetTester tester) =>
+        tester.widget(find.widgetWithText(SwitchListTile, 'Shiny'));
+
+    setUp(() {
+      when(() => repository.fetchForm(1)).thenAnswer(
+        (_) async =>
+            FormDetail.fromJson({...formDetailJson, 'is_shinylocked': true}),
+      );
+    });
+
+    for (final size in [compactSize, expandedSize]) {
+      testWidgets('cadastro novo: Shiny desligado e travado ($size)', (
+        tester,
+      ) async {
+        // O pumpForm abre com initialShiny: true, como uma casa shiny.
+        await pumpForm(tester, size: size);
+        await tester.pumpAndSettle();
+        await tester.dragUntilVisible(
+          find.widgetWithText(SwitchListTile, 'Shiny'),
+          find.byType(ListView),
+          const Offset(0, -200),
+        );
+        expect(find.text(_lockedText), findsOneWidget);
+        expect(shinySwitch(tester).value, false);
+        expect(shinySwitch(tester).onChanged, isNull);
+        expect(find.text('Registro da caçada'), findsNothing);
+      });
+    }
+
+    testWidgets('shiny que já existia: desliga, mas não religa', (
+      tester,
+    ) async {
+      when(() => repository.fetchSpecimen(1))
+          .thenAnswer((_) async => Specimen.fromJson(specimenJson));
+      await pumpForm(tester, specimenId: 1);
+      await tester.pumpAndSettle();
+      expect(shinySwitch(tester).value, true);
+      await tester.tap(find.widgetWithText(SwitchListTile, 'Shiny'));
+      await tester.pumpAndSettle();
+      expect(shinySwitch(tester).value, false);
+      expect(shinySwitch(tester).onChanged, isNull);
+    });
+
+    testWidgets('a recusa do backend aparece no topo, em inglês', (
+      tester,
+    ) async {
+      when(() => repository.fetchSpecimen(1))
+          .thenAnswer((_) async => Specimen.fromJson(specimenJson));
+      when(() => repository.update(1, any())).thenThrow(
+        const ValidationFailure({
+          'is_shiny': [Problem.shinyLocked()],
+        }),
+      );
+      await pumpForm(tester, specimenId: 1, locale: english);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          "This form is shiny locked: there is no shiny of it. If that's not "
+          'the case, turn the lock off in Settings → Shiny locks.',
+        ),
+        findsNWidgets(2),
+      );
+    });
   });
 
   testWidgets('erro nas opções ou treinadores também vira ErrorView', (
