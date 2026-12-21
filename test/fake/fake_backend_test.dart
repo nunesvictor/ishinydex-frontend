@@ -237,6 +237,25 @@ void main() {
       final plain = backend.addSpecimen(formId: 4);
       expect((await backend.evolve(plain, formId: 5)).ability, isNull);
     });
+
+    test('voltar com outra forma do grupo (#456)', () async {
+      // Bulbasaur e Charmander trocam entre si só neste teste.
+      backend.addFormChanges([1, 4]);
+      final id = (await backend.fetchSlot(1)).specimen!.id;
+      Future<List<int>> forms(int id) async => [
+        for (final f in await backend.fetchReturnForms(id)) f.id,
+      ];
+      // As evoluções primeiro, depois as formas do grupo.
+      expect(await forms(id), [2, 3, 4]);
+      expect(backend.fetchReturnForms(9999), throwsA(isA<NotFoundFailure>()));
+      // Fora do grupo e sem evolução: recusado.
+      expect(backend.evolve(id, formId: 7), _validation('form'));
+      final changed = await backend.evolve(id, formId: 4);
+      expect((changed.form, changed.formName), (4, 'charmander'));
+      expect((await backend.fetchSlot(1)).isMissing, true);
+      // E volta: o Charmander troca para o Bulbasaur.
+      expect(await forms(id), [5, 6, 1]);
+    });
   });
 
   group('deposit', () {

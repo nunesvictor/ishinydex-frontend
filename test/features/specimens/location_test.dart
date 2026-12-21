@@ -4,6 +4,7 @@ import 'package:ishinydex/core/l10n/l10n.dart';
 import 'package:ishinydex/core/network/app_failure.dart';
 import 'package:ishinydex/core/router/app_router.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
+import 'package:ishinydex/features/personal_dex/domain/models.dart';
 import 'package:ishinydex/features/specimens/domain/models.dart';
 import 'package:ishinydex/features/specimens/domain/transfer_rules.dart';
 import 'package:ishinydex/features/specimens/presentation/away_page.dart';
@@ -40,14 +41,13 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-/// Escolhe uma forma no seletor (busca com debounce).
-Future<void> _pickForm(WidgetTester tester, String name, int id) async {
-  await tester.enterText(find.byType(TextField).last, name);
-  await tester.pump(const Duration(milliseconds: 400));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(ValueKey('form-$id')));
+/// Escolhe a forma da volta ao HOME na lista das possíveis (#456).
+Future<void> _pickReturnForm(WidgetTester tester, int id) async {
+  await tester.tap(find.byKey(ValueKey('return-form-$id')));
   await tester.pumpAndSettle();
 }
+
+const _changed = 'Evoluiu ou mudou de forma…';
 
 const _save = Save(
   id: 1,
@@ -130,37 +130,36 @@ void main() {
     expect((await backend.fetchSlot(1)).specimen!.location, isNull);
   });
 
-  testWidgets('detalhe: voltou evoluído (forma inválida, depois a certa)', (
+  testWidgets('detalhe: voltou evoluído ou com outra forma (#456)', (
     tester,
   ) async {
     final backend = await pumpFullApp(tester, size: compactSize);
-    // Seed: o Ivysaur do Living Dex (slot 62) está no Scarlet.
+    // Seed: o Ivysaur do Living Dex (slot 62) está no Scarlet. Ivysaur e
+    // Bulbasaur trocam entre si só neste teste.
+    backend.addFormChanges([1, 2]);
     final id = (await backend.fetchSlot(62)).specimen!.id;
     await _go(tester, Routes.specimen(id));
     expect(find.text('Em Scarlet · Switch'), findsOneWidget);
     expect(find.textContaining('Desde '), findsOneWidget);
 
-    // Fechar o seletor de forma não muda nada.
+    // Só as formas possíveis: a evolução e a do grupo. Fechar não muda nada.
     await tapMoreAction(tester, 'Trazer de volta ao HOME');
-    await _tap(tester, find.text('Evoluiu…'));
-    await _tap(tester, find.byType(CloseButton));
+    expect(find.textContaining('evoluiu ou mudou de forma'), findsOneWidget);
+    await _tap(tester, find.text(_changed));
+    expect(find.text('Voltou como qual forma?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('return-form-3')), findsOneWidget);
+    expect(find.byKey(const ValueKey('return-form-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('return-form-4')), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
     expect(find.text('Em Scarlet · Switch'), findsOneWidget);
 
     await tapMoreAction(tester, 'Trazer de volta ao HOME');
-    await _tap(tester, find.text('Evoluiu…'));
-    await _pickForm(tester, 'charmander', 4);
-    expect(
-      find.text('Esta forma não é uma evolução do espécime.'),
-      findsOneWidget,
-    );
-    expect((await backend.fetchSpecimen(id)).form, 2);
-
-    await tapMoreAction(tester, 'Trazer de volta ao HOME');
-    await _tap(tester, find.text('Evoluiu…'));
-    await _pickForm(tester, 'venusaur', 3);
-    expect(find.textContaining('Evoluiu para Venusaur'), findsOneWidget);
-    final evolved = await backend.fetchSpecimen(id);
-    expect((evolved.form, evolved.location, evolved.slot), (3, null, null));
+    await _tap(tester, find.text(_changed));
+    await _pickReturnForm(tester, 1);
+    expect(find.textContaining('Voltou ao HOME como Bulbasaur'), findsOne);
+    final changed = await backend.fetchSpecimen(id);
+    expect((changed.form, changed.location, changed.slot), (1, null, null));
     expect((await backend.fetchSlot(62)).isMissing, true);
   });
 
@@ -779,6 +778,8 @@ void main() {
       await _tap(tester, find.text('Red · Switch'));
       expect(find.text('3 espécimes enviados para Red · Switch.'), findsOne);
 
+      when(() => repository.fetchReturnForms(any()))
+          .thenAnswer((_) async => const []);
       await pump(tester, away: true);
       await _tap(tester, find.text('Trazer de volta ao HOME'));
       await _tap(tester, find.text('Voltou igual'));
@@ -976,25 +977,68 @@ void main() {
       expect(find.text('Dados inválidos.'), findsOneWidget);
     });
 
-    testWidgets('trazer de volta: igual e evoluído', (tester) async {
+    testWidgets('trazer de volta: igual, evoluído e sem outra forma', (
+      tester,
+    ) async {
+      var forms = <FormRef>[];
+      Object? formsFail = const NotFoundFailure();
+      when(() => repository.fetchReturnForms(any())).thenAnswer((_) async {
+        if (formsFail case final AppFailure failure) throw failure;
+        return forms;
+      });
       when(() => repository.transfer(any(), saveId: any(named: 'saveId')))
           .thenThrow(const DataFailure(Problem.invalidData()));
       when(() => repository.evolve(any(), formId: any(named: 'formId')))
           .thenThrow(const NotFoundFailure());
-      when(() => repository.searchForms(any()))
-          .thenAnswer((_) => FakeBackend.seeded().searchForms('ivysaur'));
       await pump(tester, away: true);
 
+      // Sem as formas possíveis, nem abre o diálogo.
       await _tap(tester, find.text('Trazer de volta ao HOME'));
+      expect(find.text('Não encontrado.'), findsOneWidget);
+      expect(find.text('Bulba voltou para o HOME'), findsNothing);
+
+      // Nenhuma forma possível (a Giratina): só "Voltou igual".
+      formsFail = null;
+      await _tap(tester, find.text('Trazer de volta ao HOME'));
+      expect(find.textContaining('volta como está'), findsOneWidget);
+      expect(find.text(_changed), findsNothing);
       await _tap(tester, find.text('Voltou igual'));
       expect(find.text('Dados inválidos.'), findsOneWidget);
 
+      forms = (await FakeBackend.seeded().searchForms('ivysaur')).toList();
       await _tap(tester, find.text('Trazer de volta ao HOME'));
-      await _tap(tester, find.text('Evoluiu…'));
-      await _pickForm(tester, 'ivysaur', 2);
+      await _tap(tester, find.text(_changed));
+      await _pickReturnForm(tester, 2);
       expect(find.text('Não encontrado.'), findsOneWidget);
-      // Só o "Voltou igual" transferiu: a evolução falhou antes.
+      // Só o "Voltou igual" transferiu: a troca falhou antes.
       verify(() => repository.transfer([7], saveId: null)).called(1);
+    });
+
+    testWidgets('trazer de volta em inglês (#456)', (tester) async {
+      final ivysaur = await FakeBackend.seeded().searchForms('ivysaur');
+      when(() => repository.fetchReturnForms(any()))
+          .thenAnswer((_) async => ivysaur);
+      await pumpWidgetApp(
+        tester,
+        Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) => TextButton(
+              onPressed: () =>
+                  bringBack(context, ref, specimenId: 7, name: 'Bulba'),
+              child: const Text('go'),
+            ),
+          ),
+        ),
+        overrides: [specimenRepositoryProvider.overrideWithValue(repository)],
+        locale: english,
+      );
+      await _tap(tester, find.text('go'));
+      expect(
+        find.textContaining('did it evolve or change form in the game?'),
+        findsOneWidget,
+      );
+      await _tap(tester, find.text('Evolved or changed form…'));
+      expect(find.text('Which form did it come back as?'), findsOneWidget);
     });
   });
 }

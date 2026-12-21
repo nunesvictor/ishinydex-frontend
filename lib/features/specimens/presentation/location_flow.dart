@@ -8,11 +8,12 @@ import 'package:ishinydex/core/widgets/chip_icons.dart';
 import 'package:ishinydex/core/widgets/game_icon.dart';
 import 'package:ishinydex/core/widgets/more_actions.dart';
 import 'package:ishinydex/core/widgets/origin_mark_chip.dart';
+import 'package:ishinydex/core/widgets/pokemon_sprite.dart';
+import 'package:ishinydex/features/personal_dex/domain/models.dart';
 import 'package:ishinydex/features/personal_dex/personal_dex_providers.dart';
 import 'package:ishinydex/features/specimens/domain/models.dart';
 import 'package:ishinydex/features/specimens/domain/transfer_rules.dart';
 import 'package:ishinydex/features/specimens/presentation/specimen_labels.dart';
-import 'package:ishinydex/features/specimens/presentation/widgets/form_picker.dart';
 import 'package:ishinydex/features/specimens/specimen_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -345,31 +346,47 @@ Future<bool> bringBackMany(
   }
 }
 
-enum _Return { same, evolved }
+enum _Return { same, changed }
 
-/// Traz um espécime de volta, perguntando se ele voltou igual ou evoluiu.
-/// Se evoluiu, escolhe a forma nova: o espécime vira essa forma e sai do
-/// slot antigo (que volta a faltar), ficando disponível no inventário.
+/// Traz um espécime de volta, perguntando se ele voltou igual, evoluiu ou
+/// mudou de forma (#456). Se mudou, escolhe a forma nova entre as possíveis
+/// (as evoluções e as trocas de forma que o HOME mantém): o espécime vira
+/// essa forma e sai do slot antigo (que volta a faltar), ficando disponível
+/// no inventário. Sem nenhuma possível (a Giratina), só volta igual.
 Future<void> bringBack(
   BuildContext context,
   WidgetRef ref, {
   required int specimenId,
   required String name,
 }) async {
+  final repository = ref.read(specimenRepositoryProvider);
+  final List<FormRef> forms;
+  try {
+    forms = await repository.fetchReturnForms(specimenId);
+  } on AppFailure catch (failure) {
+    if (context.mounted) _notify(context, context.failureText(failure));
+    return;
+  }
+  if (!context.mounted) return;
   final answer = await showDialog<_Return>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(context.l10n.backToHomeTitle(name)),
-      content: Text(context.l10n.backToHomeQuestion),
+      content: Text(
+        forms.isEmpty
+            ? context.l10n.backToHomeOnlySame
+            : context.l10n.backToHomeQuestion,
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(context.l10n.cancel),
         ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(_Return.evolved),
-          child: Text(context.l10n.evolvedAction),
-        ),
+        if (forms.isNotEmpty)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(_Return.changed),
+            child: Text(context.l10n.evolvedAction),
+          ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_Return.same),
           child: Text(context.l10n.cameBackSame),
@@ -382,9 +399,8 @@ Future<void> bringBack(
     await bringBackMany(context, ref, [specimenId]);
     return;
   }
-  final form = await showFormPicker(context);
+  final form = await _pickReturnForm(context, forms);
   if (form == null || !context.mounted) return;
-  final repository = ref.read(specimenRepositoryProvider);
   try {
     // Evoluir primeiro: se a forma não servir, nada muda.
     await repository.evolve(specimenId, formId: form.id);
@@ -398,6 +414,26 @@ Future<void> bringBack(
     if (context.mounted) _notify(context, context.failureText(failure));
   }
 }
+
+/// A forma com que o espécime voltou, entre as [forms] possíveis (#456):
+/// poucas, então uma lista direta, sem busca.
+Future<FormRef?> _pickReturnForm(BuildContext context, List<FormRef> forms) =>
+    showDialog<FormRef>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(context.l10n.returnFormTitle),
+        children: [
+          for (final form in forms)
+            ListTile(
+              key: ValueKey('return-form-${form.id}'),
+              leading: PokemonSprite(url: form.spriteUrl, size: 40),
+              title: Text(form.displayName),
+              subtitle: Text(form.dexNumber),
+              onTap: () => Navigator.of(context).pop(form),
+            ),
+        ],
+      ),
+    );
 
 /// O ícone colorido do Pokémon Champions (o do HOME).
 class ChampionsIcon extends StatelessWidget {

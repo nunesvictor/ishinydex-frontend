@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
 import 'package:ishinydex/core/network/app_failure.dart';
 import 'package:ishinydex/core/utils/origin_mark.dart';
+import 'package:ishinydex/fake/fake_backend.dart';
 import 'package:ishinydex/features/catalog/domain/catalog.dart';
 import 'package:ishinydex/features/personal_dex/domain/models.dart';
 import 'package:ishinydex/features/specimens/domain/models.dart';
@@ -366,6 +367,44 @@ void main() {
     expect(regional.evolvesFromForm(10600), isNull);
     expect(regional.evolvesFromForm(1), isNull);
     expect(regional.evolvesFromForm(134), 133);
+  });
+
+  test('trocas de forma do grupo (#456)', () {
+    // Pichu e Pichu teal trocam entre si; o 99999 não está no catálogo.
+    final changes = Catalog.fromJson({
+      ...catalogJson(),
+      'formChanges': [
+        [172, 10500, 99999],
+      ],
+    }, spriteBase: '$_base/');
+    expect(changes.formChangesOf(172), {10500});
+    expect(changes.formChangesOf(10500), {172});
+    expect(changes.formChangesOf(1), isEmpty);
+    expect(changes.formChangesOf(99999), isEmpty);
+    // Catálogo antigo, sem a chave: nenhuma troca.
+    expect(catalog.formChangesOf(172), isEmpty);
+    // O backend local aceita a troca e a oferece na volta.
+    final backend = FakeBackend.local(changes);
+    final id = backend.addSpecimen(formId: 172);
+    expect(
+      backend
+          .fetchReturnForms(id)
+          .then((forms) => [for (final f in forms) f.id]),
+      completion([10500]),
+    );
+    expect(
+      backend.evolve(id, formId: 10500).then((s) => s.form),
+      completion(10500),
+    );
+    // A demonstração com o catálogo também.
+    final demo = FakeBackend.fromCatalog(changes);
+    final pichu = demo.addSpecimen(formId: 10500);
+    expect(
+      demo
+          .fetchReturnForms(pichu)
+          .then((forms) => [for (final f in forms) f.id]),
+      completion([172]),
+    );
   });
 
   test('linha evolutiva em estágios, com ramificação e sem a Mega', () {
