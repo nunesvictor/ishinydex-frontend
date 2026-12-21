@@ -1544,6 +1544,15 @@ void main() {
       );
       expect((await fake.fetchSpecimen(plain.id)).isShiny, false);
       expect((await fake.fetchSpecimen(other)).isShiny, true);
+      // A contagem antes do lote (#457): só quem é travado e não é shiny
+      // (o antigo teve o shiny desligado acima e conta; o id 999 não).
+      Future<int> locked(SpecimenChanges changes) => fake.countShinyBlocked(
+        ids: [plain.id, other, old.id, 999],
+        changes: changes,
+      );
+      expect(await locked(const SpecimenChanges(isShiny: SetTo(true))), 2);
+      expect(await locked(const SpecimenChanges(isShiny: SetTo(false))), 0);
+      expect(await locked(const SpecimenChanges(gender: SetTo('female'))), 0);
 
       // "Só por distribuição" e lock inativo não bloqueiam.
       await fake.updateShinyLock(
