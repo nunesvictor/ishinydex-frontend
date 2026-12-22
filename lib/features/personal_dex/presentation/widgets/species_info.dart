@@ -11,6 +11,7 @@ import 'package:ishinydex/features/personal_dex/personal_dex_providers.dart';
 import 'package:ishinydex/features/personal_dex/presentation/widgets/evolution_line.dart';
 import 'package:ishinydex/features/specimens/domain/models.dart';
 import 'package:ishinydex/features/specimens/presentation/specimen_labels.dart';
+import 'package:ishinydex/features/specimens/presentation/widgets/unique_encounter.dart';
 import 'package:ishinydex/features/specimens/specimen_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -120,7 +121,11 @@ class SpeciesInfo extends ConsumerWidget {
         ],
         if (form.pokedexes.isNotEmpty) ...[
           Text(context.l10n.inPokedexOf, style: theme.textTheme.titleSmall),
-          PokedexGames(form.pokedexes),
+          PokedexGames(
+            form.pokedexes,
+            formId: form.id,
+            species: prettifyName(form.speciesName),
+          ),
         ],
         ?beforeFacts,
         if (facts.isNotEmpty)
@@ -194,9 +199,14 @@ class SpeciesInfo extends ConsumerWidget {
 /// (exclusiva da outra); e um cadeado no canto, shiny lock. Tocar no ícone
 /// explica por extenso. Os jogos com save vêm primeiro, com fundo.
 class PokedexGames extends ConsumerWidget {
-  const PokedexGames(this.games, {super.key});
+  const PokedexGames(this.games, {this.formId, this.species, super.key});
 
   final List<GamePokedex> games;
+
+  /// A forma da ficha e o nome da espécie: com eles, os jogos de encontro
+  /// único (#458) ganham os switches "Já encontrei em ..." dos saves.
+  final int? formId;
+  final String? species;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -255,6 +265,7 @@ class PokedexGames extends ConsumerWidget {
                             exclusive: game.exclusiveTo.contains(version),
                             locked: game.shinyLockedIn.contains(version),
                             owned: owned.contains(version),
+                            unique: game.uniqueIn.contains(version),
                             ring: mine(game).isEmpty
                                 ? theme.colorScheme.surface
                                 : theme.colorScheme.surfaceContainerHigh,
@@ -281,15 +292,22 @@ class PokedexGames extends ConsumerWidget {
                           )
                         else
                           Text(
-                            game.entries
-                                .map(
-                                  (e) => context.l10n.pokedexEntry(
-                                    e,
-                                    context.catalogText(e.label, e.labels),
-                                  ),
-                                )
-                                .join(' · '),
+                            [
+                              for (final e in game.entries)
+                                context.l10n.pokedexEntry(
+                                  e,
+                                  context.catalogText(e.label, e.labels),
+                                ),
+                              if (game.uniqueIn.isNotEmpty)
+                                context.l10n.uniqueEncounterPerSave,
+                            ].join(' · '),
                             style: theme.textTheme.bodySmall,
+                          ),
+                        if (formId case final id? when game.uniqueIn.isNotEmpty)
+                          UniqueEncounterSwitches(
+                            formId: id,
+                            species: species ?? '',
+                            versions: game.uniqueIn,
                           ),
                       ],
                     ),
@@ -316,6 +334,7 @@ class PokedexGameIcon extends StatelessWidget {
     required this.owned,
     this.exclusive = false,
     this.locked = false,
+    this.unique = false,
     this.size = 26,
     this.ring,
     super.key,
@@ -329,6 +348,9 @@ class PokedexGameIcon extends StatelessWidget {
   final bool exclusive;
   final bool locked;
   final bool owned;
+
+  /// Encontro único por save nesta versão (#458): o selo "1" no canto.
+  final bool unique;
 
   /// A cor em volta do cadeado: a do fundo da linha.
   final Color? ring;
@@ -344,6 +366,7 @@ class PokedexGameIcon extends StatelessWidget {
       else if (exclusive)
         l10n.pokedexIconExclusive,
       if (present && locked) l10n.pokedexIconLocked,
+      if (present && unique) l10n.uniqueEncounterPerSave,
       if (owned) l10n.pokedexIconOwned else l10n.pokedexIconNoSave,
     ].join(' · ');
     return Tooltip(
@@ -375,6 +398,13 @@ class PokedexGameIcon extends StatelessWidget {
                   right: -5,
                   bottom: -5,
                   child: LockBadge(color: scheme.error, ring: ring),
+                ),
+              if (present && unique)
+                Positioned(
+                  key: const ValueKey('pokedex-icon-unique'),
+                  right: -5,
+                  top: -5,
+                  child: UniqueBadge(ring: ring),
                 ),
             ],
           ),

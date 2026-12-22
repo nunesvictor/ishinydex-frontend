@@ -37,6 +37,7 @@ class ChoiceSelect extends StatefulWidget {
     this.trailingOf,
     this.leadingOf,
     this.subtitleOf,
+    this.enabledOf,
     this.action,
     super.key,
   });
@@ -64,6 +65,10 @@ class ChoiceSelect extends StatefulWidget {
   /// Uma linha menor embaixo do nome de cada opção, como o caminho da
   /// Pokébola ("Só por ovo", #439).
   final String? Function(Choice choice)? subtitleOf;
+
+  /// As opções que aparecem, mas não podem ser escolhidas (o save que já
+  /// gastou o encontro único, #458); `null` = todas podem.
+  final bool Function(Choice choice)? enabledOf;
 
   /// Uma ação no fim da folha do celular, sempre visível, mesmo filtrando:
   /// "Novo treinador…" (#409).
@@ -183,6 +188,7 @@ class _ChoiceSelectState extends State<ChoiceSelect> {
                 ? _sprite(c.spriteUrl)
                 : leadingOf?.call(c),
             trailingIcon: trailingOf?.call(c),
+            enabled: widget.enabledOf?.call(c) ?? true,
           ),
       ],
       onSelected: (v) => widget.onChanged(v == null || v == _none ? null : v),
@@ -212,6 +218,7 @@ class _ChoiceSelectState extends State<ChoiceSelect> {
             : widget.leadingOf,
         trailingOf: widget.trailingOf,
         subtitleOf: widget.subtitleOf,
+        enabledOf: widget.enabledOf,
         action: widget.action,
       ),
     );
@@ -459,6 +466,7 @@ class _ChoiceSheet extends StatefulWidget {
     required this.leadingOf,
     required this.trailingOf,
     required this.subtitleOf,
+    required this.enabledOf,
     required this.action,
   });
 
@@ -474,6 +482,7 @@ class _ChoiceSheet extends StatefulWidget {
   final Widget? Function(Choice choice)? leadingOf;
   final Widget? Function(Choice choice)? trailingOf;
   final String? Function(Choice choice)? subtitleOf;
+  final bool Function(Choice choice)? enabledOf;
   final ChoiceAction? action;
 
   @override
@@ -661,6 +670,7 @@ class _ChoiceSheetState extends State<_ChoiceSheet> {
     }
     return ListTile(
       key: ValueKey('choice-$value'),
+      enabled: choice == null || (widget.enabledOf?.call(choice) ?? true),
       selected: selected,
       selectedTileColor: theme.colorScheme.surfaceContainerHighest,
       selectedColor: theme.colorScheme.onSurface,

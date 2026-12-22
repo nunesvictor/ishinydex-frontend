@@ -453,6 +453,9 @@ abstract class GamePokedex with _$GamePokedex {
     /// O jogo aceita a forma pelo HOME, fora das pokédex dele, e ela só se
     /// caça por ovo (o Phione no Scarlet/Violet, #314). Sem [entries].
     @Default(false) bool viaHomeEgg,
+
+    /// As das [versions] em que a forma aparece uma vez por save (#458).
+    @Default(<String>[]) List<String> uniqueIn,
   }) = _GamePokedex;
 
   factory GamePokedex.fromJson(Map<String, dynamic> json) =>
@@ -552,6 +555,10 @@ abstract class Save with _$Save {
     /// O idioma do cartucho (#411; um valor de [SpecimenOptions.language]):
     /// os espécimes novos deste save já vêm com ele. Opcional.
     String? language,
+
+    /// As formas de encontro único por save (#458) já gastas neste save:
+    /// ele não serve mais para caçá-las.
+    @Default(<int>[]) List<int> usedEncounters,
   }) = _Save;
 
   const Save._();

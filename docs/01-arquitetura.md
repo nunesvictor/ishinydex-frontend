@@ -55,7 +55,7 @@ que usa um **repositório**, que é uma interface. Por isso é possível:
 | [lib/features/moves/](../lib/features/moves/) | Golpes de cada forma em cada jogo e a busca de golpes, do arquivo dos golpes (`MovesGate`) |
 | [lib/features/sync/](../lib/features/sync/) | Sync opcional com o Dropbox (`SyncController`) |
 | [lib/features/catalog/](../lib/features/catalog/) | Pacote do catálogo (`catalog.json`, gerado pelo backend): `Catalog` monta `FormRef`, `FormDetail`, opções e versões a partir dele, com as regras da API, e diz em que pokédex de cada jogo do HOME uma espécie está e em que versões dá para caçá-la (`pokedexesOf`, `huntableVersions`: exclusivos de versão e formas lançadas depois do jogo ficam de fora); carregado na inicialização com `CATALOG_URL` (`catalogOverrides`) |
-| [lib/features/local/](../lib/features/local/) | Modo local (`LOCAL_DATA`): o arquivo de dados (`LocalStore`, hoje no schema 9, que trouxe a data do depósito em cada slot; com `updatedAt` por registro e marcas de exclusão, nascidos por comparação a cada gravação; as marcas somem quando todos os aparelhos do sync já as receberam, pelas datas em `devices` e `arrived`, ou depois de 6 meses sem Dropbox), o armazenamento (`shared_preferences`) e o `SaveScheduler`. O backend é o `FakeBackend.local`, com as mesmas regras da API |
+| [lib/features/local/](../lib/features/local/) | Modo local (`LOCAL_DATA`): o arquivo de dados (`LocalStore`, hoje no schema 10, que trouxe os encontros únicos gastos em cada save (#458); com `updatedAt` por registro e marcas de exclusão, nascidos por comparação a cada gravação; as marcas somem quando todos os aparelhos do sync já as receberam, pelas datas em `devices` e `arrived`, ou depois de 6 meses sem Dropbox), o armazenamento (`shared_preferences`) e o `SaveScheduler`. O backend é o `FakeBackend.local`, com as mesmas regras da API |
 | [lib/features/teams/](../lib/features/teams/) | Team builder (aba Times, #231): times de até 6 presos a um jogo (`Team`, `TeamMember`), as regras dos stats e da exportação para o Showdown (`team_rules.dart`), a lista, o time (com o membro ao lado fora do compacto) e o editor do membro (`MemberEditor`); os golpes vêm do arquivo dos golpes (`MovesGate`) e os itens, do catálogo (`heldItemsIn`). Os times são o registro `teams` do arquivo de dados (schema 6). A sinergia (#374, `synergy.dart`) dá a nota de 0 a 100 (defesa 40, ataque 30, equilíbrio 30) com cada desconto, o Tera membro a membro e as sugestões de golpes e formas; a tela é a `SynergyPage`, aberta pelo cartão no time |
 | [lib/features/shiny_locks/](../lib/features/shiny_locks/) | Cadastro de shiny locks (Ajustes → Shiny locks): lista, criar, editar e apagar (`ShinyLockActions`) |
 | [lib/fake/fake_backend.dart](../lib/fake/fake_backend.dart) | O backend local: as regras de negócio, sobre os dados do aparelho (ou os de exemplo, na demonstração) |
@@ -180,6 +180,15 @@ seguem o mesmo padrão, para as ações não empilharem botões:
     catálogo, #314: o Phione no Scarlet/Violet), entra na lista sem entrada
     de pokédex e com "Pelo HOME, por ovo". Nele, a forma conta como caçável,
     mas só pelos métodos de ovo (`Catalog.shinyMethodsFor(formId:)`).
+    **Encontro único por save** (#458; `uniqueEncounters` do catálogo,
+    `Catalog.isUniqueEncounter`): os lendários do Ultra Wormhole no USUM
+    aparecem uma vez por save. O ícone ganha um selo "1" laranja
+    (`UniqueBadge`), a linha diz "encontro único por save" e cada save
+    daquela versão tem um switch "Já encontrei em ..." (`Save.usedEncounters`,
+    schema 10). A versão sai das caçadas da forma quando todos os seus saves
+    já gastaram o encontro; sem save da versão, nada muda. Ao começar uma
+    caçada, o save gasto aparece desabilitado e um save ainda livre mostra
+    um aviso com o atalho "Já encontrei neste save".
     Entre "Pokédex dos jogos" e a grade de dados, **Tipos em batalha**
     (`TypeMatchupsCard`, #230; posição da #274, pelo `beforeFacts` do
     `SpeciesInfo`): as fraquezas pelos tipos da forma (4×, 2×, ½×, ¼×,

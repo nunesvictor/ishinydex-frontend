@@ -491,6 +491,10 @@ abstract class Hunt with _$Hunt {
     /// está numa pokédex do jogo e não é exclusiva da outra versão. Vazio
     /// sem o catálogo.
     @Default(<String>[]) List<String> versions,
+
+    /// As das [versions] em que a forma aparece uma vez por save (#458),
+    /// com algum save que ainda não a gastou (ou nenhum save do jogo).
+    @Default(<String>[]) List<String> uniqueIn,
   }) = _Hunt;
 
   const Hunt._();

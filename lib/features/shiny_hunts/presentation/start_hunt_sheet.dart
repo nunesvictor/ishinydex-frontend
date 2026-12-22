@@ -13,6 +13,7 @@ import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
 import 'package:ishinydex/features/specimens/domain/models.dart';
 import 'package:ishinydex/features/specimens/presentation/specimen_labels.dart';
 import 'package:ishinydex/features/specimens/presentation/widgets/choice_select.dart';
+import 'package:ishinydex/features/specimens/presentation/widgets/unique_encounter.dart';
 import 'package:ishinydex/features/specimens/specimen_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -186,6 +187,16 @@ class _HuntSheetState extends ConsumerState<HuntSheet> {
     ),
   );
 
+  /// "Já encontrei neste save" (#458): marca o encontro como gasto e tira o
+  /// save da caçada, que não serve mais para esta forma.
+  Future<void> _markUsed(Save save, int formId) async {
+    setState(
+      () =>
+          _hunt = _hunt.copyWith(save: null, method: null, modifiers: const {}),
+    );
+    await setEncounterUsed(context, ref, save, formId, used: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -204,6 +215,12 @@ class _HuntSheetState extends ConsumerState<HuntSheet> {
         if (s.id == _hunt.save || huntable(target.id, s.trainer.version)) s,
     ];
     final save = saves.where((s) => s.id == _hunt.save).firstOrNull;
+    // Encontro único por save (#458): o save que já gastou aparece
+    // desabilitado, com o motivo.
+    final isUnique = ref.watch(uniqueEncounterProvider);
+    bool unique(Save s) => isUnique(target.id, s.trainer.version);
+    bool spent(Save s) => unique(s) && s.usedEncounters.contains(target.id);
+    Save? saveOf(Choice c) => saves.where((s) => '${s.id}' == c.value).first;
     final methodsFor = ref.watch(shinyMethodsProvider);
     // Só pelo HOME, por ovo (#314): os métodos de ovo.
     final methods = methodsFor(save?.trainer.version, formId: target.id);
@@ -292,12 +309,30 @@ class _HuntSheetState extends ConsumerState<HuntSheet> {
                     )
                     ? const ShinyCharmIcon(size: 18)
                     : null,
+                subtitleOf: (choice) => switch (saveOf(choice)!) {
+                  final s when spent(s) =>
+                    context.l10n.uniqueEncounterSpentInSave,
+                  final s when unique(s) =>
+                    context.l10n.uniqueEncounterSaveHint,
+                  _ => null,
+                },
+                // O já escolhido (ao editar) continua escolhível.
+                enabledOf: (choice) {
+                  final s = saveOf(choice)!;
+                  return s.id == _hunt.save || !spent(s);
+                },
                 onChanged: (v) => setState(
                   () => _hunt = _hunt.copyWith(
                     save: int.tryParse(v ?? ''),
                     modifiers: const {},
                   ),
                 ),
+              ),
+            if (save != null && unique(save) && !spent(save))
+              UniqueEncounterNotice(
+                save: save,
+                species: target.displayName,
+                onMarkUsed: () => _markUsed(save, target.id),
               ),
             if (methods.isNotEmpty)
               ChoiceSelect(
