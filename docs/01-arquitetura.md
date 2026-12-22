@@ -502,10 +502,14 @@ Pokémon num save, o espécime tem uma **localização**: `location` (um
   inventário (menu "Ações da seleção") e na tela "Fora do HOME":
   - *Enviar para jogo…*: escolhe o save numa folha. Sem saves, explica e
     oferece abrir Meus saves.
-  - *Trazer de volta*: pergunta "Voltou igual / Evoluiu…". Se evoluiu,
-    escolhe a forma nova; `POST /specimens/{id}/evolve/` troca a forma e
-    tira o espécime do slot antigo (que volta a faltar). A evolução vem
-    **antes** da transferência: se a forma não servir, nada muda.
+  - *Trazer de volta*: pergunta "Voltou igual / Evoluiu ou mudou de
+    forma…" (#456). As formas possíveis vêm de `fetchReturnForms`: as
+    evoluções e as outras formas do grupo da espécie na lista curada
+    `formChanges` do catálogo (Incarnate ↔ Therian, Rotom…; backend#145).
+    Sem nenhuma (a Giratina, cuja Origem o HOME não guarda), só "Voltou
+    igual". Escolhida a forma numa lista curta, sem busca, o `evolve` troca
+    a forma e tira o espécime do slot antigo (que volta a faltar). A troca
+    vem **antes** da transferência: se a forma não servir, nada muda.
   - Todas terminam com `specimensChanged()`, que recarrega slots,
     contagens, inventário e a lista "Fora do HOME".
 - **Fora do HOME**

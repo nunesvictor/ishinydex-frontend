@@ -290,14 +290,17 @@ class _SpecimensPageState extends ConsumerState<SpecimensPage> {
     final repository = ref.read(specimenRepositoryProvider);
     // A seleção pode ter páginas não carregadas: o repositório conta (#366).
     final int blocked;
+    final int locked;
     try {
       blocked = await repository.countAlphaBlocked(ids: ids, changes: changes);
+      locked = await repository.countShinyBlocked(ids: ids, changes: changes);
     } on AppFailure catch (failure) {
       if (mounted) _showMessage(context.failureText(failure));
       return;
     }
     if (!mounted) return;
     final onlyAlpha = changes.count == 1 && blocked > 0;
+    final onlyShiny = changes.count == 1 && locked > 0;
     if (confirm) {
       final labels = BulkLabels(
         context,
@@ -310,6 +313,8 @@ class _SpecimensPageState extends ConsumerState<SpecimensPage> {
         summary: labels.summary(changes),
         alphaBlocked: blocked,
         onlyAlpha: onlyAlpha,
+        shinyBlocked: locked,
+        onlyShiny: onlyShiny,
       );
       if (!confirmed || !mounted) return;
     }
@@ -318,13 +323,19 @@ class _SpecimensPageState extends ConsumerState<SpecimensPage> {
       ref.read(slotActionsProvider).specimensChanged();
       if (!mounted) return;
       _setChecked({});
-      // Só com o alfa no lote, os bloqueados não mudam.
-      final updated = onlyAlpha ? total - blocked : total;
-      _showMessage(
-        blocked == 0
-            ? context.l10n.specimensUpdated(updated)
-            : context.l10n.specimensUpdatedAlphaBlocked(updated, blocked),
-      );
+      // Só com o alfa (ou só com o shiny) no lote, os bloqueados não mudam.
+      final updated = onlyAlpha
+          ? total - blocked
+          : onlyShiny
+          ? total - locked
+          : total;
+      final l10n = context.l10n;
+      _showMessage(switch ((blocked, locked)) {
+        (0, 0) => l10n.specimensUpdated(updated),
+        (_, 0) => l10n.specimensUpdatedAlphaBlocked(updated, blocked),
+        (0, _) => l10n.specimensUpdatedShinyBlocked(updated, locked),
+        _ => l10n.specimensUpdatedAlphaShinyBlocked(updated, blocked, locked),
+      });
     } on GenderConflictFailure catch (failure) {
       if (mounted) await _showGenderConflicts(failure);
     } on BallConflictFailure catch (failure) {

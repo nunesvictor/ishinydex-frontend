@@ -43,6 +43,7 @@ class Catalog {
     required this.shinyOdds,
     required this._formEvolutions,
     required this._withoutEvolution,
+    required this._formChangeGroups,
     required this._evolutionEdges,
     required this._heldItems,
     required this._heldItemsByGroup,
@@ -377,6 +378,11 @@ class Catalog {
         ],
         _ => const [],
       },
+      // Catálogo antigo, sem a chave: nenhuma troca de forma (#456).
+      formChangeGroups: [
+        for (final group in (json['formChanges'] as List?) ?? const [])
+          [for (final id in group as List) id as int],
+      ],
       withoutEvolution: switch (json['formEvolutions']) {
         {'withoutEvolution': final List<Object?> ids} => {
           for (final id in ids) id! as int,
@@ -465,6 +471,25 @@ class Catalog {
 
   /// Formas dessas famílias que não evoluem (o Farfetch'd comum).
   final Set<int> _withoutEvolution;
+
+  /// Grupos de formas da mesma espécie que trocam entre si num jogo e
+  /// continuam assim no HOME (backend#145): Incarnate ↔ Therian, Rotom…
+  final List<List<int>> _formChangeGroups;
+
+  /// Forma → as outras formas do grupo dela.
+  late final Map<int, Set<int>> _formChanges = {
+    for (final group in _formChangeGroups)
+      for (final id in group)
+        if (hasForm(id))
+          id: {
+            for (final other in group)
+              if (other != id && hasForm(other)) other,
+          },
+  };
+
+  /// As formas em que [formId] pode virar num jogo e voltar assim ao HOME
+  /// (#456), sem ela mesma. Vazio sem troca ou em catálogo antigo.
+  Set<int> formChangesOf(int formId) => _formChanges[formId] ?? const {};
 
   /// Forma → a forma da qual ela evolui, pelas arestas curadas.
   late final Map<int, int> _formParent = {
