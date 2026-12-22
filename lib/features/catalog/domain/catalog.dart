@@ -39,6 +39,7 @@ class Catalog {
     required this._alphaForms,
     required this._homeEggs,
     required this._originBalls,
+    required this._uniqueEncounters,
     required this.shinyMethods,
     required this.shinyOdds,
     required this._formEvolutions,
@@ -343,6 +344,13 @@ class Catalog {
         for (final g in _objects(json['alphaForms'] ?? const <Object>[]))
           g['versionGroup'] as String: {
             for (final id in g['forms'] as List) id as int,
+          },
+      },
+      // Os encontros únicos por save (backend#146); catálogo antigo: nenhum.
+      uniqueEncounters: {
+        for (final e in _objects(json['uniqueEncounters'] ?? const <Object>[]))
+          e['version'] as String: {
+            for (final id in e['forms'] as List) id as int,
           },
       },
       // As Pokébolas por jogo de origem (backend#144); catálogo antigo, sem
@@ -700,6 +708,15 @@ class Catalog {
   /// caminho (#439).
   final Map<String, Map<String, BallPath>> _originBalls;
 
+  /// Versão → formas que aparecem uma vez por save nela (#458).
+  final Map<String, Set<int>> _uniqueEncounters;
+
+  /// A forma aparece uma vez por save no jogo [version] (#458): os
+  /// lendários do Ultra Wormhole no USUM. Depois de gasto, o save não serve
+  /// mais para caçá-la.
+  bool isUniqueEncounter(int formId, String? version) =>
+      _uniqueEncounters[version]?.contains(formId) ?? false;
+
   final Map<int, Set<String>> _gameLocks;
 
   /// Grupo → espécies com forma regional listadas nele.
@@ -880,6 +897,10 @@ class Catalog {
           shinyLockedIn: [
             for (final v in _homeVersions[group] ?? const <String>[])
               if (lockedVersions(formId).contains(v)) v,
+          ],
+          uniqueIn: [
+            for (final v in _homeVersions[group] ?? const <String>[])
+              if (isUniqueEncounter(formId, v)) v,
           ],
         ),
     ];

@@ -34,6 +34,7 @@ import 'package:ishinydex/features/specimens/presentation/specimen_labels.dart';
 import 'package:ishinydex/features/specimens/presentation/widgets/game_picker.dart';
 import 'package:ishinydex/features/specimens/presentation/widgets/home_tag.dart';
 import 'package:ishinydex/features/specimens/presentation/widgets/specimen_filters.dart';
+import 'package:ishinydex/features/specimens/presentation/widgets/unique_encounter.dart';
 import 'package:ishinydex/features/specimens/specimen_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -1424,7 +1425,11 @@ class HuntTile extends ConsumerWidget {
   Widget? _games(BuildContext context, WidgetRef ref) {
     final owned = _owned(ref);
     if (!hunt.versions.any(owned.contains)) return null;
-    final games = HuntGames(versions: hunt.versions, owned: owned);
+    final games = HuntGames(
+      versions: hunt.versions,
+      owned: owned,
+      unique: {...hunt.uniqueIn},
+    );
     final open = onTapGames;
     if (open == null) return games;
     return Tooltip(
@@ -1495,11 +1500,15 @@ class HuntGames extends StatelessWidget {
   const HuntGames({
     required this.versions,
     required this.owned,
+    this.unique = const {},
     this.max = 6,
     super.key,
   });
 
   final List<String> versions;
+
+  /// As versões de encontro único por save (#458): o selo "1".
+  final Set<String> unique;
 
   /// As versões dos saves do usuário.
   final Set<String> owned;
@@ -1517,9 +1526,13 @@ class HuntGames extends StatelessWidget {
       spacing: 4,
       children: [
         for (final version in shown)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: GameIcon(version),
+          GameIconWithBadge(
+            unique: unique.contains(version),
+            ring: theme.colorScheme.surface,
+            icon: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: GameIcon(version),
+            ),
           ),
         if (rest > 0)
           Text(

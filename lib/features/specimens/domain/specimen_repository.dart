@@ -86,6 +86,10 @@ abstract interface class SpecimenRepository {
     FieldEdit<String> language = const Keep(),
   });
 
+  /// Marca (ou desmarca, [used] falso) o encontro único da forma [formId]
+  /// como gasto no save (#458): ele sai das caçadas dela.
+  Future<Save> setEncounterUsed(int saveId, int formId, {required bool used});
+
   /// Apaga o save; com espécimes nele, falha (`ValidationFailure`).
   Future<void> deleteSave(int saveId);
 

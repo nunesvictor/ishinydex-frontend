@@ -342,6 +342,7 @@ void main() {
       Widget? Function(Choice)? trailingOf,
       Widget? Function(Choice)? leadingOf,
       String? Function(Choice)? subtitleOf,
+      bool Function(Choice)? enabledOf,
       TargetPlatform platform = TargetPlatform.iOS,
     }) async {
       final changes = <String?>[];
@@ -356,6 +357,7 @@ void main() {
             trailingOf: trailingOf,
             leadingOf: leadingOf,
             subtitleOf: subtitleOf,
+            enabledOf: enabledOf,
             onChanged: changes.add,
           ),
         ),
@@ -407,6 +409,18 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('opção desabilitada não escolhe (#458)', (tester) async {
+      final changes = await pumpSheet(
+        tester,
+        enabledOf: (c) => c.value != 'ball-3',
+      );
+      await openSheet(tester);
+      await tester.tap(find.byKey(const ValueKey('choice-ball-3')));
+      await tester.pumpAndSettle();
+      expect(changes, isEmpty);
+      expect(sheet, findsOneWidget);
     });
 
     testWidgets('busca sem acento, destaque, nada encontrado e limpar', (

@@ -39,10 +39,12 @@ class LocalStore {
   /// (#393): um app antigo descartaria o `devices` e o `arrived` e, sem eles,
   /// a limpeza apagaria marcas que ele ainda não recebeu. O 8 trouxe o
   /// idioma do save (#411), pelo mesmo motivo do 2. O 9 trouxe a data do
-  /// depósito na casa (#447), também pelo mesmo motivo. Os anteriores são
+  /// depósito na casa (#447), também pelo mesmo motivo. O 10 trouxe os
+  /// encontros únicos já gastos de cada save (#458), também pelo mesmo
+  /// motivo. Os anteriores são
   /// lidos; o "veio do GO" de antes do 5 passa para o GO como jogo ao
   /// carregar (`migrateGoRecords`).
-  static const schemaVersion = 9;
+  static const schemaVersion = 10;
   static const kind = 'ishinydex-data';
 
   final LocalDataStorage storage;

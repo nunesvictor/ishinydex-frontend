@@ -414,6 +414,8 @@ class FakeBackend
           // Só quando tem: o registro de quem não tem fica como antes.
           if (s.hasShinyCharm) 'shinyCharm': true,
           'language': ?s.language,
+          if (s.usedEncounters.isNotEmpty)
+            'usedEncounters': [...s.usedEncounters]..sort(),
         },
       ...?_orphans['saves'],
     ],
@@ -617,6 +619,9 @@ class FakeBackend
         label: s['label'] as String,
         hasShinyCharm: s['shinyCharm'] as bool? ?? false,
         language: s['language'] as String?,
+        usedEncounters: [
+          for (final f in s['usedEncounters'] as List? ?? const []) f as int,
+        ],
       );
     }
     for (final d in of('dexes')) {
@@ -2212,7 +2217,7 @@ class FakeBackend
                 in selected.every((r) => r == HuntReason.noAlpha)
                     ? _alphaVersions(formId)
                     : _huntableVersions(formId))
-              if (unlocked(v)) v,
+              if (unlocked(v) && !_allSpent(formId, v)) v,
           ];
           final matches =
               selected.isNotEmpty &&
@@ -2253,6 +2258,10 @@ class FakeBackend
                         ? _unobtainableCaption(formId)
                         : null,
                     versions: versions,
+                    uniqueIn: [
+                      for (final v in versions)
+                        if (catalog!.isUniqueEncounter(formId, v)) v,
+                    ],
                   )
                 : null,
           );
@@ -2268,6 +2277,17 @@ class FakeBackend
   };
 
   final _huntable = <int, List<String>>{};
+
+  /// Encontro único (#458) e todos os saves do jogo [version] já o gastaram:
+  /// o jogo sai de onde caçar. Sem save do jogo, fica (dá para começar um
+  /// jogo novo).
+  bool _allSpent(int formId, String version) {
+    final saves = [
+      for (final s in _saves.values)
+        if (s.trainer.version == version) s,
+    ];
+    return saves.isNotEmpty && saves.every((s) => encounterSpent(formId, s));
+  }
 
   Set<String> _lockedVersions(int formId) =>
       catalog?.lockedVersions(formId) ?? const <String>{};
@@ -2829,15 +2849,41 @@ class FakeBackend
         SetTo(:final value) => value,
       },
     );
-    _saves[saveId] = updated;
-    // Os espécimes guardam uma cópia do save (como a resposta da API).
+    return _replaceSave(updated);
+  }
+
+  @override
+  Future<Save> setEncounterUsed(
+    int saveId,
+    int formId, {
+    required bool used,
+  }) async {
+    await _delay();
+    final save = _saves[saveId];
+    if (save == null) throw const NotFoundFailure();
+    final rest = [...save.usedEncounters.where((f) => f != formId)];
+    return _replaceSave(
+      save.copyWith(usedEncounters: used ? (rest..add(formId)) : rest),
+    );
+  }
+
+  /// Grava o save e a cópia dele nos espécimes que estão lá (como a
+  /// resposta da API).
+  Save _replaceSave(Save updated) {
+    _saves[updated.id] = updated;
     for (final s in [..._specimens.values]) {
-      if (s.location?.id == saveId) {
+      if (s.location?.id == updated.id) {
         _specimens[s.id] = s.copyWith(location: updated);
       }
     }
     return updated;
   }
+
+  /// O save já gastou o encontro único da forma (#458): não serve mais
+  /// para caçá-la.
+  bool encounterSpent(int formId, Save save) =>
+      save.usedEncounters.contains(formId) &&
+      (catalog?.isUniqueEncounter(formId, save.trainer.version) ?? false);
 
   @override
   Future<void> deleteSave(int saveId) async {

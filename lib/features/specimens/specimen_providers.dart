@@ -275,3 +275,12 @@ final originBallsProvider =
 final ballAllowedProvider = Provider<bool Function(Specimen specimen)>(
   (ref) => ref.watch(fakeBackendProvider).ballAllowed,
 );
+
+/// A forma aparece uma vez por save no jogo (#458); sem um
+/// catálogo que diga, nunca.
+final uniqueEncounterProvider =
+    Provider<bool Function(int formId, String? version)>((ref) {
+      final catalog = ref.watch(fakeBackendProvider).catalog;
+      return (formId, version) =>
+          catalog?.isUniqueEncounter(formId, version) ?? false;
+    });
