@@ -2464,18 +2464,37 @@ class FakeBackend
   }
 
   Specimen _applyChanges(Specimen s, SpecimenChanges c) {
-    final result = _withChanges(s, c);
+    var result = _withChanges(s, c);
     // O lote não marca alfa quem não pode ser (#362).
     if (c.isAlpha case SetTo(value: true)
         when !_alphaAllowed(result.form, result.originMark)) {
-      return result.copyWith(isAlpha: s.isAlpha);
+      result = result.copyWith(isAlpha: s.isAlpha);
     }
-    // Nem shiny em forma shiny locked (#446).
-    if (c.isShiny case SetTo(value: true)
-        when !s.isShiny && _lockOf(s.form) == ShinyLockType.unobtainable) {
-      return result.copyWith(isShiny: false, hunt: null);
+    // Nem shiny em forma shiny locked (#446). Independe do alfa: um lote
+    // com os dois desfaz os dois (#457).
+    if (_shinyBlocked(s, c)) {
+      result = result.copyWith(isShiny: false, hunt: null);
     }
     return result;
+  }
+
+  /// O lote [c] marca shiny, mas [s] é de forma shiny locked e não era
+  /// shiny: ele fica como está (#446, #457).
+  bool _shinyBlocked(Specimen s, SpecimenChanges c) =>
+      c.isShiny == const SetTo(true) &&
+      !s.isShiny &&
+      _lockOf(s.form) == ShinyLockType.unobtainable;
+
+  @override
+  Future<int> countShinyBlocked({
+    required List<int> ids,
+    required SpecimenChanges changes,
+  }) async {
+    await _delay();
+    return ids.toSet().where((id) {
+      final s = _specimens[id];
+      return s != null && _shinyBlocked(s, changes);
+    }).length;
   }
 
   /// [s] com as mudanças do lote, a marca de origem já pelo OT novo.

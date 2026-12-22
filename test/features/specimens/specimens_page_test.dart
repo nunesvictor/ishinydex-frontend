@@ -689,6 +689,12 @@ void main() {
         ),
       ).thenAnswer((_) async => 0);
       when(
+        () => repository.countShinyBlocked(
+          ids: any(named: 'ids'),
+          changes: any(named: 'changes'),
+        ),
+      ).thenAnswer((_) async => 0);
+      when(
         () => repository.bulkUpdate(
           ids: any(named: 'ids'),
           changes: any(named: 'changes'),
@@ -756,6 +762,12 @@ void main() {
       if (blocked case final AppFailure failure) throw failure;
       return blocked as int;
     });
+    when(
+      () => repository.countShinyBlocked(
+        ids: any(named: 'ids'),
+        changes: any(named: 'changes'),
+      ),
+    ).thenAnswer((_) async => 0);
     when(
       () => repository.bulkUpdate(
         ids: any(named: 'ids'),
@@ -837,6 +849,145 @@ void main() {
         changes: const SpecimenChanges(isAlpha: SetTo(true)),
       ),
     ).called(1);
+  });
+
+  testWidgets('shiny no lote: o aviso e a mensagem contam as formas shiny '
+      'locked, com o alfa junto (#457)', (tester) async {
+    final repository = MockSpecimenRepository();
+    final specimen = Specimen.fromJson(specimenJson);
+    final fake = FakeBackend.seeded();
+    final ids = [for (var i = 1; i <= 12; i++) i];
+    registerFallbackValue(emptySpecimenQuery);
+    registerFallbackValue(const SpecimenChanges());
+    when(
+      () => repository.fetchSpecimens(
+        any(),
+        page: any(named: 'page'),
+        pageSize: any(named: 'pageSize'),
+      ),
+    ).thenAnswer((_) async => Paginated(count: 12, results: [specimen]));
+    when(repository.fetchOptions).thenAnswer((_) async => fake.options);
+    when(repository.fetchTrainers).thenAnswer((_) async => const []);
+    when(() => repository.fetchSpecimenIds(any())).thenAnswer((_) async => ids);
+    var alpha = 0;
+    var locked = 12;
+    when(
+      () => repository.countAlphaBlocked(
+        ids: any(named: 'ids'),
+        changes: any(named: 'changes'),
+      ),
+    ).thenAnswer((_) async => alpha);
+    when(
+      () => repository.countShinyBlocked(
+        ids: any(named: 'ids'),
+        changes: any(named: 'changes'),
+      ),
+    ).thenAnswer((_) async => locked);
+    when(
+      () => repository.bulkUpdate(
+        ids: any(named: 'ids'),
+        changes: any(named: 'changes'),
+      ),
+    ).thenAnswer((_) async => 12);
+    await pumpWidgetApp(
+      tester,
+      const SpecimensPage(),
+      overrides: [specimenRepositoryProvider.overrideWithValue(repository)],
+    );
+    await tester.pumpAndSettle();
+    await tester.longPress(specimenTile(specimen.id));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Selecionar todos os resultados'));
+    await tester.pumpAndSettle();
+
+    Future<void> review(List<String> flags) async {
+      await tester.tap(find.byTooltip('Editar em lote'));
+      await tester.pumpAndSettle();
+      for (final flag in flags) {
+        await tester.scrollUntilVisible(
+          find.text(flag),
+          200,
+          scrollable: find
+              .descendant(
+                of: find.byType(BulkEditPanel),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        final yes = find.descendant(
+          of: find
+              .ancestor(of: find.text(flag), matching: find.byType(Wrap))
+              .first,
+          matching: find.text('Sim'),
+        );
+        await tester.ensureVisible(yes);
+        await tester.pumpAndSettle();
+        await tester.tap(yes);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.textContaining('Revisar'));
+      await tester.pumpAndSettle();
+    }
+
+    // Todos travados e o shiny é a única mudança: "Aplicar" desabilitado.
+    await review(['Shiny']);
+    expect(
+      find.text('Os 12 são de forma shiny locked: nada vai mudar.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Aplicar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    verifyNever(
+      () => repository.bulkUpdate(
+        ids: any(named: 'ids'),
+        changes: any(named: 'changes'),
+      ),
+    );
+
+    // Dois travados: a mensagem conta só os que mudaram.
+    locked = 2;
+    await review(['Shiny']);
+    expect(
+      find.text('2 dos 12 são de forma shiny locked e ficam sem shiny.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Aplicar'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        '10 espécimes atualizados; 2 são shiny locked e ficam sem '
+        'shiny.',
+      ),
+      findsOneWidget,
+    );
+
+    // Com o alfa junto: os dois avisos e a mensagem com os dois.
+    await tester.longPress(specimenTile(specimen.id));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Selecionar todos os resultados'));
+    await tester.pumpAndSettle();
+    alpha = 3;
+    locked = 12;
+    await review(['Shiny', 'Alfa']);
+    expect(find.textContaining('3 dos 12 não podem ser alfa'), findsOneWidget);
+    expect(
+      find.text(
+        'Os 12 são de forma shiny locked e ficam sem shiny: as outras '
+        'mudanças valem.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Aplicar'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        '12 espécimes atualizados; 3 não podem ser alfa e 12 são shiny '
+        'locked.',
+      ),
+      findsOneWidget,
+    );
   });
 
   group('libertar em lote', () {

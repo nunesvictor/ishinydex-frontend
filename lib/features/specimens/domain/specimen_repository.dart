@@ -34,6 +34,14 @@ abstract interface class SpecimenRepository {
     required SpecimenChanges changes,
   });
 
+  /// Quantos dos [ids] o lote [changes] não consegue marcar como shiny: os
+  /// de forma shiny locked que não eram shiny (#457). 0 quando o lote não
+  /// marca shiny.
+  Future<int> countShinyBlocked({
+    required List<int> ids,
+    required SpecimenChanges changes,
+  });
+
   /// Formas cujo nome contém [search] (primeiros resultados).
   Future<List<FormRef>> searchForms(String search);
 
