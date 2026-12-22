@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ishinydex/core/network/app_failure.dart';
 import 'package:ishinydex/core/network/paginated.dart';
@@ -55,6 +56,7 @@ void main() {
     // Alta o bastante para os botões no fim do detalhe caberem na tela.
     Size size = const Size(400, 1600),
     Locale locale = portuguese,
+    List<Override> overrides = const [],
   }) async {
     final released = <String>[];
     await pumpWidgetApp(
@@ -70,6 +72,7 @@ void main() {
       overrides: [
         specimenRepositoryProvider.overrideWithValue(specimens),
         personalDexRepositoryProvider.overrideWithValue(dexes),
+        ...overrides,
       ],
     );
     await tester.pumpAndSettle();
@@ -77,6 +80,48 @@ void main() {
   }
 
   group('SpecimenDetailView', () {
+    for (final (size, locale, text) in [
+      (
+        compactSize,
+        portuguese,
+        'A Poké Ball não é possível em Scarlet, o jogo do OT. Confira a bola '
+            'ou o OT em Editar.',
+      ),
+      (
+        expandedSize,
+        english,
+        "Poké Ball isn't possible in Scarlet, the OT's game. Check the ball "
+            'or the OT in Edit.',
+      ),
+    ]) {
+      testWidgets('Pokébola impossível: o aviso (#439, $size)', (tester) async {
+        when(() => specimens.fetchSpecimen(1)).thenAnswer(
+          (_) async => _specimen.copyWith(
+            pokeball: 'poke-ball',
+            originVersion: 'scarlet',
+            originMark: 'paldea',
+            isFromGo: false,
+          ),
+        );
+        await pumpDetail(
+          tester,
+          size: size,
+          locale: locale,
+          overrides: [ballAllowedProvider.overrideWithValue((_) => false)],
+        );
+        expect(find.byKey(const ValueKey('impossible-ball')), findsOneWidget);
+        expect(find.text(text), findsOneWidget);
+      });
+    }
+
+    testWidgets('Pokébola possível: sem aviso', (tester) async {
+      await pumpDetail(
+        tester,
+        overrides: [ballAllowedProvider.overrideWithValue((_) => true)],
+      );
+      expect(find.byKey(const ValueKey('impossible-ball')), findsNothing);
+    });
+
     testWidgets('em inglês: campos, etiquetas e ações', (tester) async {
       await pumpDetail(tester, locale: english);
       expect(find.text('Original trainer'), findsOneWidget);

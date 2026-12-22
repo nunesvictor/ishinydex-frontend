@@ -258,3 +258,20 @@ Future<Uint8List> capturePng(
     image.dispose();
   }
 }
+
+/// As Pokébolas possíveis no jogo de origem, com o caminho de cada uma
+/// (#439): o jogo do OT ou, sem ele, a marca. `null` = sem regra (sem jogo
+/// nem marca, ou um catálogo que não diz).
+final originBallsProvider =
+    Provider<Map<String, BallPath>? Function({String? version, String? mark})>((
+      ref,
+    ) {
+      final catalog = ref.watch(fakeBackendProvider).catalog;
+      return ({version, mark}) =>
+          catalog?.originBalls(version: version, mark: mark);
+    });
+
+/// Se a Pokébola do espécime é possível no jogo de origem dele (#439).
+final ballAllowedProvider = Provider<bool Function(Specimen specimen)>(
+  (ref) => ref.watch(fakeBackendProvider).ballAllowed,
+);

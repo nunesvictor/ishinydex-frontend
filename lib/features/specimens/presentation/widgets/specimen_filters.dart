@@ -121,6 +121,7 @@ class _SpecimenFiltersPanelState extends ConsumerState<SpecimenFiltersPanel> {
                 summary: _pokeballSummary(context.l10n, _draft, options),
                 onTap: () => _pickPokeballs(options),
               ),
+              ?_impossibleBall(),
               _PickerTile(
                 title: context.l10n.originalTrainerOt,
                 summary: _otSummary(context.l10n, _draft, trainers),
@@ -335,6 +336,32 @@ class _SpecimenFiltersPanelState extends ConsumerState<SpecimenFiltersPanel> {
       ),
     );
     if (picked != null) _update(_draft.copyWith(ordering: picked));
+  }
+
+  /// "Só com Pokébola impossível" (#439), com quantos há; sem nenhum (e
+  /// desligado), some.
+  Widget? _impossibleBall() {
+    final count =
+        ref
+            .watch(
+              specimenIdsProvider(const SpecimenQuery(impossibleBall: true)),
+            )
+            .value
+            ?.length ??
+        0;
+    if (count == 0 && !_draft.impossibleBall) return null;
+    return SwitchListTile.adaptive(
+      key: const ValueKey('filter-impossible-ball'),
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+      title: Text(
+        context.l10n.filterImpossibleBall,
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
+      subtitle: Text(context.l10n.impossibleBallCount(count)),
+      value: _draft.impossibleBall,
+      onChanged: (v) => _update(_draft.copyWith(impossibleBall: v)),
+    );
   }
 
   Future<void> _pickPokeballs(SpecimenOptions options) async {
@@ -652,6 +679,8 @@ class ActiveFilterChips extends ConsumerWidget {
           _pokeballSummary(context.l10n, q, options)!,
           q.copyWith(pokeballs: const [], withoutPokeball: false),
         ),
+      if (q.impossibleBall)
+        (context.l10n.impossibleBallTitle, q.copyWith(impossibleBall: false)),
       if (q.types.isNotEmpty)
         (
           labelsOf(context.l10n, q.types, options.type).join(' / '),

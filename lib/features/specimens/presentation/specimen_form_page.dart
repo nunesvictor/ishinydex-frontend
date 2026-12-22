@@ -316,14 +316,11 @@ class _SpecimenFormState extends ConsumerState<SpecimenForm> {
               helperText: _languageHint(),
               onChanged: (v) => _draft = _draft.copyWith(language: v),
             ),
-            _dropdown(
-              label: context.l10n.filterPokeball,
-              field: 'pokeball',
-              value: _draft.pokeball,
-              choices: options.pokeball,
-              onChanged: (v) => _draft = _draft.copyWith(pokeball: v),
-            ),
-            ?_originMark(),
+            // Sem OT, a marca decide as Pokébolas possíveis (#439): vem
+            // antes delas.
+            if (_otVersion == null) ?_originMark(),
+            _pokeball(),
+            if (_otVersion != null) ?_originMark(),
             ?_originWarning(),
             _captureDate(),
             SwitchListTile.adaptive(
@@ -365,6 +362,57 @@ class _SpecimenFormState extends ConsumerState<SpecimenForm> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// A Pokébola (#439): só as possíveis no jogo do OT (ou, sem ele, na
+  /// marca), com o caminho embaixo das que não são de captura. Um valor
+  /// impossível (salvo antes da validação, ou o OT mudou) fica com o erro e
+  /// segura o salvar no backend. Sem regra, todas.
+  Widget _pokeball() {
+    final l10n = context.l10n;
+    final choices = widget.options.pokeball;
+    final value = _draft.pokeball;
+    final allowed = ref.watch(originBallsProvider)(
+      version: _otVersion,
+      mark: _mark,
+    );
+    final scope = l10n.ballScope(version: _otVersion, mark: _mark);
+    if (allowed == null || scope == null) {
+      return _dropdown(
+        label: l10n.filterPokeball,
+        field: 'pokeball',
+        value: value,
+        choices: choices,
+        onChanged: (v) => _draft = _draft.copyWith(pokeball: v),
+      );
+    }
+    final impossible =
+        value != null && value.isNotEmpty && !allowed.containsKey(value);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ChoiceSelect(
+        key: const ValueKey('field-pokeball'),
+        label: l10n.filterPokeball,
+        value: value,
+        choices: [
+          for (final c in choices)
+            if (allowed.containsKey(c.value) || c.value == value) c,
+        ],
+        subtitleOf: (c) => l10n.ballPath(c.value, allowed[c.value]),
+        helperText: scope,
+        errorText: impossible
+            ? [
+                ?l10n.ballNotPossible(
+                  l10n.choiceOf(choices, value) ?? value,
+                  version: _otVersion,
+                  mark: _mark,
+                ),
+                if (value == widget.initial?.pokeball) l10n.ballFromBefore,
+              ].join(' ')
+            : context.fieldError(_validation, 'pokeball'),
+        onChanged: (v) => setState(() => _draft = _draft.copyWith(pokeball: v)),
       ),
     );
   }

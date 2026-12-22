@@ -738,6 +738,9 @@ abstract class SpecimenQuery with _$SpecimenQuery {
     @Default(<String>[]) List<String> pokeballs,
     @Default(false) bool withoutPokeball,
 
+    /// Só os de Pokébola impossível no jogo de origem (#439).
+    @Default(false) bool impossibleBall,
+
     /// Até 2 tipos; a forma precisa ter todos.
     @Default(<String>[]) List<String> types,
     @Default(<int>[]) List<int> ots,
@@ -805,6 +808,7 @@ abstract class SpecimenQuery with _$SpecimenQuery {
   /// botão Filtros). A ordem conta quando não é a padrão.
   int get advancedCount => [
     hasPokeballFilter,
+    impossibleBall,
     types.isNotEmpty,
     hasOtFilter,
     generations.isNotEmpty,
@@ -841,6 +845,7 @@ abstract class SpecimenQuery with _$SpecimenQuery {
       if (alphaOnly) 'is_alpha': true,
       if (hasPokeballFilter)
         'pokeball': join([...pokeballs, if (withoutPokeball) noneParam]),
+      if (impossibleBall) 'impossible_ball': true,
       if (types.isNotEmpty) 'type': join(types),
       if (hasOtFilter) 'ot': join([...ots, if (withoutOt) noneParam]),
       if (generations.isNotEmpty) 'generation': join(generations),
@@ -945,18 +950,35 @@ abstract class SpecimenChanges with _$SpecimenChanges {
   ];
 }
 
-/// Espécime cujo gênero não combina com a forma (resposta 400 do bulk).
-typedef GenderConflict = ({int id, String formName});
+/// Espécime que impede o lote (resposta 400 do bulk): o gênero não combina
+/// com a forma, ou a Pokébola com o jogo.
+typedef BulkConflict = ({int id, String formName});
 
-/// O lote pediu um gênero impossível para alguns espécimes; nada foi
-/// gravado.
-class GenderConflictFailure extends ValidationFailure {
-  GenderConflictFailure(this.conflicts, {required Problem problem})
+/// Espécime cujo gênero não combina com a forma.
+typedef GenderConflict = BulkConflict;
+
+/// O lote pediu algo impossível para alguns espécimes; nada foi gravado.
+sealed class BulkConflictFailure extends ValidationFailure {
+  BulkConflictFailure(this.conflicts, String field, Problem problem)
     : super({
-        'gender': [problem],
+        field: [problem],
       });
 
-  final List<GenderConflict> conflicts;
+  final List<BulkConflict> conflicts;
+}
+
+/// O lote pediu um gênero impossível para alguns espécimes.
+class GenderConflictFailure extends BulkConflictFailure {
+  GenderConflictFailure(
+    List<GenderConflict> conflicts, {
+    required Problem problem,
+  }) : super(conflicts, 'gender', problem);
+}
+
+/// O lote pediu uma Pokébola impossível no jogo de alguns espécimes (#439).
+class BallConflictFailure extends BulkConflictFailure {
+  BallConflictFailure(List<BulkConflict> conflicts, {required Problem problem})
+    : super(conflicts, 'pokeball', problem);
 }
 
 /// Gêneros possíveis de uma forma (mesma regra do backend,

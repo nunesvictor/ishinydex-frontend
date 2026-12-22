@@ -27,6 +27,7 @@ extension ProblemText on AppLocalizations {
     NotAnEvolutionProblem() => problemNotAnEvolution,
     InvalidAbilityProblem() => problemInvalidAbility,
     ImpossibleGenderProblem(:final count) => problemImpossibleGender(count),
+    ImpossibleBallProblem(:final count) => problemImpossibleBall(count),
     ChampionsHomeOnlyProblem() => problemChampionsHomeOnly,
     ChampionsNoReleaseProblem() => problemChampionsNoRelease,
     UnknownHuntMethodProblem() => problemUnknownHuntMethod,

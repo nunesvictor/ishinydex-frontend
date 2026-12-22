@@ -6,6 +6,7 @@ import 'package:ishinydex/core/widgets/gender_icon.dart';
 import 'package:ishinydex/core/widgets/mark_icons.dart';
 import 'package:ishinydex/core/widgets/origin_mark_chip.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
+import 'package:ishinydex/features/catalog/domain/catalog.dart';
 import 'package:ishinydex/features/personal_dex/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/shiny_hunt_repository.dart';
@@ -995,6 +996,122 @@ void main() {
           '${now.day.toString().padLeft(2, '0')}/'
           '${now.month.toString().padLeft(2, '0')}/${now.year}';
       expect(find.text(local), findsOneWidget);
+    });
+  });
+
+  group('Pokébola pelo jogo de origem (#439)', () {
+    const balls = {
+      'poke-ball': 'Poké Ball',
+      'moon-ball': 'Moon Ball',
+      'cherish-ball': 'Cherish Ball',
+      'great-ball': 'Great Ball',
+    };
+    // Scarlet: Poké (captura), Moon (ovo), Cherish (não confirmada);
+    // a marca SV também tem a Great como presente.
+    Map<String, BallPath>? rule({String? version, String? mark}) =>
+        switch ((version, mark)) {
+          ('scarlet', _) => const {
+            'poke-ball': BallPath.capture,
+            'moon-ball': BallPath.egg,
+            'cherish-ball': BallPath.doubt,
+          },
+          (null, 'paldea') => const {
+            'poke-ball': BallPath.capture,
+            'great-ball': BallPath.gift,
+          },
+          _ => null,
+        };
+
+    setUp(() {
+      when(repository.fetchOptions).thenAnswer(
+        (_) async => SpecimenOptions.fromJson({
+          ...optionsJson,
+          'pokeball': [
+            for (final MapEntry(:key, :value) in balls.entries)
+              {'value': key, 'label': value},
+          ],
+        }),
+      );
+      when(repository.fetchTrainers).thenAnswer(
+        (_) async => const [
+          Trainer(id: 12, name: 'Ash', trainerId: '123456'),
+          Trainer(id: 22, name: 'Sc', trainerId: '3', version: 'scarlet'),
+        ],
+      );
+    });
+
+    for (final size in [compactSize, expandedSize]) {
+      testWidgets('só as possíveis, com o caminho ($size)', (tester) async {
+        await pumpForm(
+          tester,
+          size: Size(size.width, 2400),
+          overrides: [originBallsProvider.overrideWithValue(rule)],
+        );
+        await tester.pumpAndSettle();
+        const scope = 'Só as possíveis em Scarlet, o jogo do OT.';
+        // Sem OT nem marca: todas, sem a linha do escopo.
+        expect(find.text(scope), findsNothing);
+
+        await choose(tester, 'ot', 'Sc (3) · Scarlet');
+        expect(find.text(scope), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('field-pokeball')));
+        await tester.pumpAndSettle();
+        expect(find.text('Moon Ball'), findsWidgets);
+        expect(find.text('Só por ovo'), findsOneWidget);
+        expect(find.text('Presente ou evento, não confirmado'), findsOneWidget);
+        expect(find.text('Great Ball'), findsNothing);
+        await tester.tap(find.text('Moon Ball').last);
+        await tester.pumpAndSettle();
+
+        // Sem OT, a marca decide: escolhida antes da bola.
+        await choose(tester, 'ot', 'Ash (123456)');
+        await choose(tester, 'mark-choice', 'SV');
+        // A Moon Ball ficou impossível com a marca: o erro, sem o "de antes".
+        expect(
+          find.text('A Moon Ball não é possível com a marca SV.'),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const ValueKey('field-pokeball')));
+        await tester.pumpAndSettle();
+        expect(find.text('Só presente ou evento'), findsOneWidget);
+        await tester.tap(find.text('Great Ball').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Só as possíveis com a marca SV.'), findsOneWidget);
+      });
+    }
+
+    testWidgets('valor de antes: o erro em inglês, até trocar', (tester) async {
+      when(() => repository.fetchSpecimen(1)).thenAnswer(
+        (_) async => Specimen.fromJson({
+          ...specimenJson,
+          'ot': 22,
+          'pokeball': 'great-ball',
+        }),
+      );
+      await pumpForm(
+        tester,
+        specimenId: 1,
+        locale: english,
+        size: const Size(400, 2400),
+        overrides: [originBallsProvider.overrideWithValue(rule)],
+      );
+      await tester.pumpAndSettle();
+      const error =
+          "Great Ball isn't possible in Scarlet, the OT's game. This value "
+          'is from before the check: change the ball or the OT.';
+      expect(find.text(error), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('field-pokeball')));
+      await tester.pumpAndSettle();
+      // A impossível continua na lista (é o valor atual).
+      expect(find.text('Gift or event, not confirmed'), findsOneWidget);
+      expect(find.text('Egg only'), findsOneWidget);
+      await tester.tap(find.text('Poké Ball').last);
+      await tester.pumpAndSettle();
+      expect(find.text(error), findsNothing);
+      expect(
+        find.text("Only the ones possible in Scarlet, the OT's game."),
+        findsOneWidget,
+      );
     });
   });
 }

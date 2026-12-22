@@ -26,6 +26,8 @@ const _all = <Problem>[
   Problem.invalidAbility(),
   Problem.impossibleGender(1),
   Problem.impossibleGender(3),
+  Problem.impossibleBall(1),
+  Problem.impossibleBall(2),
   Problem.championsHomeOnly(),
   Problem.championsNoRelease(),
   Problem.unknownHuntMethod(),
@@ -94,6 +96,10 @@ void main() {
     expect(
       pt.problem(const Problem.impossibleGender(3)),
       'Este gênero não é possível para 3 espécimes.',
+    );
+    expect(
+      en.problem(const Problem.impossibleBall(2)),
+      "This Poké Ball isn't possible in the game of 2 specimens.",
     );
     expect(
       en.problem(const Problem.gameCutOff('Sun')),

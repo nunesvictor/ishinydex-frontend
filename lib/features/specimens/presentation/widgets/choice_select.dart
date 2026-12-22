@@ -36,6 +36,7 @@ class ChoiceSelect extends StatefulWidget {
     this.helperText,
     this.trailingOf,
     this.leadingOf,
+    this.subtitleOf,
     this.action,
     super.key,
   });
@@ -59,6 +60,10 @@ class ChoiceSelect extends StatefulWidget {
   /// Um ícone à esquerda de cada opção e do campo, como a marca de origem
   /// (#360); no lugar do sprite.
   final Widget? Function(Choice choice)? leadingOf;
+
+  /// Uma linha menor embaixo do nome de cada opção, como o caminho da
+  /// Pokébola ("Só por ovo", #439).
+  final String? Function(Choice choice)? subtitleOf;
 
   /// Uma ação no fim da folha do celular, sempre visível, mesmo filtrando:
   /// "Novo treinador…" (#409).
@@ -113,6 +118,7 @@ class _ChoiceSelectState extends State<ChoiceSelect> {
     final selected = choices.where((c) => c.value == widget.value).firstOrNull;
     final leadingOf = widget.leadingOf;
     final trailingOf = widget.trailingOf;
+    final subtitleOf = widget.subtitleOf;
     final leading = withSprites
         ? _sprite(selected?.spriteUrl)
         : selected == null
@@ -172,7 +178,7 @@ class _ChoiceSelectState extends State<ChoiceSelect> {
             label: c.label,
             labelWidget: natures
                 ? _NatureEntry(_EffectParts.of(c.label, l10n.natureNeutralTag))
-                : null,
+                : _withSubtitle(context, c.label, subtitleOf?.call(c)),
             leadingIcon: withSprites
                 ? _sprite(c.spriteUrl)
                 : leadingOf?.call(c),
@@ -205,6 +211,7 @@ class _ChoiceSelectState extends State<ChoiceSelect> {
             ? (c) => PokemonSprite(url: c.spriteUrl, size: 30)
             : widget.leadingOf,
         trailingOf: widget.trailingOf,
+        subtitleOf: widget.subtitleOf,
         action: widget.action,
       ),
     );
@@ -216,6 +223,30 @@ class _ChoiceSelectState extends State<ChoiceSelect> {
       case final value:
         widget.onChanged(value == _none ? null : value);
     }
+  }
+
+  /// O nome e, embaixo, a [subtitle] menor; sem ela, `null` (o rótulo
+  /// padrão do item).
+  static Widget? _withSubtitle(
+    BuildContext context,
+    String label,
+    String? subtitle,
+  ) {
+    if (subtitle == null) return null;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label),
+        Text(
+          subtitle,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
   }
 
   /// "Careful ↑ Def. Esp. ↓ Atq. Esp." ou "Bashful (neutra)".
@@ -427,6 +458,7 @@ class _ChoiceSheet extends StatefulWidget {
     required this.neutralTag,
     required this.leadingOf,
     required this.trailingOf,
+    required this.subtitleOf,
     required this.action,
   });
 
@@ -441,6 +473,7 @@ class _ChoiceSheet extends StatefulWidget {
   final String? neutralTag;
   final Widget? Function(Choice choice)? leadingOf;
   final Widget? Function(Choice choice)? trailingOf;
+  final String? Function(Choice choice)? subtitleOf;
   final ChoiceAction? action;
 
   @override
@@ -610,6 +643,7 @@ class _ChoiceSheetState extends State<_ChoiceSheet> {
     final tag = widget.neutralTag;
     final leading = choice == null ? null : widget.leadingOf?.call(choice);
     final trailing = choice == null ? null : widget.trailingOf?.call(choice);
+    final subtitle = choice == null ? null : widget.subtitleOf?.call(choice);
     final Widget title;
     if (choice == null) {
       title = Text(
@@ -637,6 +671,7 @@ class _ChoiceSheetState extends State<_ChoiceSheet> {
           ? null
           : SizedBox.square(dimension: 30, child: Center(child: leading)),
       title: title,
+      subtitle: subtitle == null ? null : Text(subtitle),
       trailing: (trailing == null && !selected)
           ? null
           : Row(

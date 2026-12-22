@@ -274,15 +274,19 @@ class _SpecimensPageState extends ConsumerState<SpecimensPage> {
   }
 
   Future<void> _bulkEdit() async {
-    final count = _checked.length;
-    final changes = await showBulkEditSheet(context, count);
+    final changes = await showBulkEditSheet(context, _checked.length);
     if (changes == null || !mounted) return;
-    final labels = BulkLabels(
-      context,
-      ref.read(specimenOptionsProvider).value ?? const SpecimenOptions(),
-      ref.read(trainersProvider).value ?? const <Trainer>[],
-    );
+    await _applyBulk(changes, confirm: true);
+  }
+
+  /// Aplica o lote aos marcados; [confirm] pergunta antes (na volta do
+  /// "Tirar os N e aplicar", já foi perguntado).
+  Future<void> _applyBulk(
+    SpecimenChanges changes, {
+    required bool confirm,
+  }) async {
     final ids = [..._checked]..sort();
+    final count = ids.length;
     final repository = ref.read(specimenRepositoryProvider);
     // A seleção pode ter páginas não carregadas: o repositório conta (#366).
     final int blocked;
@@ -297,16 +301,23 @@ class _SpecimensPageState extends ConsumerState<SpecimensPage> {
     if (!mounted) return;
     final onlyAlpha = changes.count == 1 && blocked > 0;
     final onlyShiny = changes.count == 1 && locked > 0;
-    final confirmed = await confirmBulkEdit(
-      context,
-      count: count,
-      summary: labels.summary(changes),
-      alphaBlocked: blocked,
-      onlyAlpha: onlyAlpha,
-      shinyBlocked: locked,
-      onlyShiny: onlyShiny,
-    );
-    if (!confirmed || !mounted) return;
+    if (confirm) {
+      final labels = BulkLabels(
+        context,
+        ref.read(specimenOptionsProvider).value ?? const SpecimenOptions(),
+        ref.read(trainersProvider).value ?? const <Trainer>[],
+      );
+      final confirmed = await confirmBulkEdit(
+        context,
+        count: count,
+        summary: labels.summary(changes),
+        alphaBlocked: blocked,
+        onlyAlpha: onlyAlpha,
+        shinyBlocked: locked,
+        onlyShiny: onlyShiny,
+      );
+      if (!confirmed || !mounted) return;
+    }
     try {
       final total = await repository.bulkUpdate(ids: ids, changes: changes);
       ref.read(slotActionsProvider).specimensChanged();
@@ -327,6 +338,10 @@ class _SpecimensPageState extends ConsumerState<SpecimensPage> {
       });
     } on GenderConflictFailure catch (failure) {
       if (mounted) await _showGenderConflicts(failure);
+    } on BallConflictFailure catch (failure) {
+      if (mounted && await _showBallConflicts(failure, ids) && mounted) {
+        await _applyBulk(changes, confirm: false);
+      }
     } on AppFailure catch (failure) {
       if (mounted) _showMessage(context.failureText(failure));
     }
@@ -418,6 +433,54 @@ class _SpecimensPageState extends ConsumerState<SpecimensPage> {
     if (uncheck ?? false) {
       _setChecked({..._checked}..removeAll(failure.conflicts.map((c) => c.id)));
     }
+  }
+
+  /// Nada foi gravado (#439): mostra quem tem a Pokébola impossível e
+  /// oferece tirá-los e aplicar aos outros. `true` = tirou e é para
+  /// aplicar de novo.
+  Future<bool> _showBallConflicts(
+    BallConflictFailure failure,
+    List<int> ids,
+  ) async {
+    final conflicts = {for (final c in failure.conflicts) c.id};
+    final rest = ids.where((id) => !conflicts.contains(id)).length;
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.warning_amber_rounded),
+        title: Text(context.l10n.impossibleBallTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text(
+                '${context.failureText(failure)} ${context.l10n.nothingChangedSentence}',
+              ),
+              const SizedBox(height: 4),
+              for (final c in failure.conflicts)
+                Text('• ${prettifyName(c.formName)} (#${c.id})'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(context.l10n.ok),
+          ),
+          // Sem ninguém de fora do conflito, não há a quem aplicar.
+          if (rest > 0)
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(context.l10n.uncheckAndApply(conflicts.length)),
+            ),
+        ],
+      ),
+    );
+    if (!(apply ?? false)) return false;
+    _setChecked({..._checked}..removeAll(conflicts));
+    return true;
   }
 
   /// Cadastro avulso: escolhe a forma e abre o formulário, sem depositar.

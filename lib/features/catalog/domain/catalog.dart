@@ -38,6 +38,7 @@ class Catalog {
     required this._gameLocks,
     required this._alphaForms,
     required this._homeEggs,
+    required this._originBalls,
     required this.shinyMethods,
     required this.shinyOdds,
     required this._formEvolutions,
@@ -343,6 +344,16 @@ class Catalog {
         for (final g in _objects(json['alphaForms'] ?? const <Object>[]))
           g['versionGroup'] as String: {
             for (final id in g['forms'] as List) id as int,
+          },
+      },
+      // As Pokébolas por jogo de origem (backend#144); catálogo antigo, sem
+      // a chave: nenhuma regra.
+      originBalls: {
+        for (final g in _objects(json['originBalls'] ?? const <Object>[]))
+          g['versionGroup'] as String: {
+            for (final path in BallPath.values)
+              for (final ball in (g[path.name] as List? ?? const []))
+                ball as String: path,
           },
       },
       shinyMethods: [
@@ -709,6 +720,10 @@ class Catalog {
   /// Grupo de versões → formas que ele aceita pelo HOME, fora das pokédex,
   /// e que só se caçam por ovo.
   final Map<String, Set<int>> _homeEggs;
+
+  /// Grupo de versões → as Pokébolas possíveis num Pokémon de lá, com o
+  /// caminho (#439).
+  final Map<String, Map<String, BallPath>> _originBalls;
 
   final Map<int, Set<String>> _gameLocks;
 
@@ -1356,6 +1371,39 @@ class Catalog {
     return SpeciesCategory.regular;
   }
 
+  /// O catálogo diz as Pokébolas de cada jogo de origem (#439); um antigo,
+  /// não.
+  bool get hasOriginBalls => _originBalls.isNotEmpty;
+
+  /// As Pokébolas possíveis num Pokémon do jogo [version] (o do OT) ou, sem
+  /// ele, de algum jogo da marca [mark], com o caminho mais direto de cada
+  /// uma (#439). Com a marca do GO (GO Park), vale o GO. `null` quando não
+  /// há regra: sem jogo nem marca, ou um jogo que o catálogo não cobre.
+  Map<String, BallPath>? originBalls({String? version, String? mark}) {
+    final game = mark == OriginMark.go.slug ? goVersion : version;
+    final groups = {
+      if (game != null)
+        ?_groupOfVersion[game]
+      else if (mark != null)
+        for (final MapEntry(:key, :value) in _originMarks.entries)
+          if (value == mark) ?_groupOfVersion[key],
+    };
+    if (groups.isEmpty || !groups.every(_originBalls.containsKey)) {
+      return null;
+    }
+    final result = <String, BallPath>{};
+    for (final group in groups) {
+      for (final MapEntry(key: ball, value: path)
+          in _originBalls[group]!.entries) {
+        final current = result[ball];
+        if (current == null || path.index < current.index) {
+          result[ball] = path;
+        }
+      }
+    }
+    return result;
+  }
+
   /// Marca de origem de um jogo (`null` se o jogo não tiver marca). O GO
   /// não tem grupo de versão no catálogo (#360): a marca dele vem daqui.
   String? originMarkOf(String? version) => version == goVersion
@@ -1363,6 +1411,22 @@ class Catalog {
       : version == null
       ? null
       : _originMarks[version];
+}
+
+/// Por onde uma Pokébola chega num Pokémon de um jogo (#439), do caminho
+/// mais direto ao menos certo.
+enum BallPath {
+  /// Capturado no jogo.
+  capture,
+
+  /// Só por ovo: a bola vem da mãe, que pode ter vindo de outro jogo.
+  egg,
+
+  /// Só por presente ou evento (Cherish Ball).
+  gift,
+
+  /// Não confirmado; permitido por ora (a curadoria é conservadora).
+  doubt,
 }
 
 /// Lista de objetos JSON.

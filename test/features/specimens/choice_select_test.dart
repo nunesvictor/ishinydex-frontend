@@ -341,6 +341,7 @@ void main() {
       ChoiceAction? action,
       Widget? Function(Choice)? trailingOf,
       Widget? Function(Choice)? leadingOf,
+      String? Function(Choice)? subtitleOf,
       TargetPlatform platform = TargetPlatform.iOS,
     }) async {
       final changes = <String?>[];
@@ -354,6 +355,7 @@ void main() {
             action: action,
             trailingOf: trailingOf,
             leadingOf: leadingOf,
+            subtitleOf: subtitleOf,
             onChanged: changes.add,
           ),
         ),
@@ -390,6 +392,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(changes, ['ball-3']);
       expect(sheet, findsNothing);
+    });
+
+    testWidgets('a linha menor embaixo das opções (#439)', (tester) async {
+      await pumpSheet(
+        tester,
+        subtitleOf: (c) => c.value == 'ball-3' ? 'Só por ovo' : null,
+      );
+      await openSheet(tester);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('choice-ball-3')),
+          matching: find.text('Só por ovo'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('busca sem acento, destaque, nada encontrado e limpar', (

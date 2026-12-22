@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ishinydex/core/config/env.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
@@ -5,6 +6,7 @@ import 'package:ishinydex/features/personal_dex/domain/models.dart';
 import 'package:ishinydex/features/settings/settings_providers.dart';
 import 'package:ishinydex/features/specimens/domain/models.dart';
 import 'package:ishinydex/features/specimens/presentation/widgets/specimen_filters.dart';
+import 'package:ishinydex/features/specimens/specimen_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/helpers.dart';
@@ -14,6 +16,7 @@ Future<List<SpecimenQuery?>> pumpFilters(
   WidgetTester tester, {
   SpecimenQuery initial = emptySpecimenQuery,
   Size size = compactSize,
+  List<Override> overrides = const [],
 }) async {
   final results = <SpecimenQuery?>[];
   await pumpWidgetApp(
@@ -31,6 +34,7 @@ Future<List<SpecimenQuery?>> pumpFilters(
     overrides: [
       envProvider.overrideWithValue(fakeEnv),
       fakeBackendProvider.overrideWithValue(FakeBackend.seeded()),
+      ...overrides,
     ],
   );
   await tester.tap(find.text('abrir'));
@@ -253,6 +257,44 @@ void main() {
     });
   });
 
+  for (final size in [compactSize, expandedSize]) {
+    testWidgets('Só com Pokébola impossível, com quantos (#439, $size)', (
+      tester,
+    ) async {
+      final results = await pumpFilters(
+        tester,
+        size: size,
+        overrides: [
+          specimenIdsProvider(const SpecimenQuery(impossibleBall: true))
+              .overrideWith((ref) async => [4, 9]),
+        ],
+      );
+      final tile = find.byKey(const ValueKey('filter-impossible-ball'));
+      expect(find.text('2 espécimes'), findsOneWidget);
+      await tapInSheet(tester, tile);
+      await tester.tap(find.text('Mostrar resultados'));
+      await tester.pumpAndSettle();
+      expect(results.single!.impossibleBall, isTrue);
+    });
+  }
+
+  testWidgets('sem nenhum impossível, o filtro some (#439)', (tester) async {
+    await pumpFilters(tester);
+    expect(find.byKey(const ValueKey('filter-impossible-ball')), findsNothing);
+  });
+
+  testWidgets('ligado, aparece mesmo sem nenhum; desligar, some', (
+    tester,
+  ) async {
+    await pumpFilters(
+      tester,
+      initial: const SpecimenQuery(impossibleBall: true),
+    );
+    final tile = find.byKey(const ValueKey('filter-impossible-ball'));
+    await tapInSheet(tester, tile);
+    expect(tile, findsNothing);
+  });
+
   testWidgets('expandido: abre como diálogo', (tester) async {
     final results = await pumpFilters(tester, size: expandedSize);
     expect(find.byType(Dialog), findsOneWidget);
@@ -330,6 +372,7 @@ void main() {
       final query = SpecimenQuery(
         ordering: SpecimenOrdering.createdDesc,
         pokeballs: const ['dream-ball'],
+        impossibleBall: true,
         types: const ['fire', 'flying'],
         ots: const [2, 99],
         generations: const ['generation-i', 'generation-iv'],
@@ -347,6 +390,7 @@ void main() {
           ordering: SpecimenOrdering.box,
         ),
         'Dream Ball': query.copyWith(pokeballs: const []),
+        'Pokébola impossível': query.copyWith(impossibleBall: false),
         'Fogo / Voador': query.copyWith(types: const []),
         'OT: Ash +1': query.copyWith(ots: const []),
         'Geração I, IV': query.copyWith(generations: const []),
