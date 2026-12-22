@@ -523,7 +523,11 @@ o campo vira um `InputDecorator` (a "moldura" de um `TextField`, com rótulo,
 ajuda explica o porquê ("Alcremie é sempre fêmea."). O `InputDecorator` usa
 o mesmo `inputDecorationTheme`, então tem a cara dos selects ao lado. Um
 valor antigo impossível continua aparecendo no select, com o erro já ao
-abrir, para a pessoa ver o que estava salvo antes de trocar.
+abrir, para a pessoa ver o que estava salvo antes de trocar. A Pokébola (#439) segue a
+mesma ideia: só as possíveis no jogo do OT (ou na marca), com o escopo na
+linha de ajuda e, embaixo de cada bola que não é de captura, uma linha menor
+("Só por ovo"), via o `subtitleOf` do `ChoiceSelect`. Sem OT, a marca de
+origem vem antes da Pokébola no formulário, porque é ela que decide a lista.
 
 **Texto colorido dentro de um `TextField`** (#410): o campo do `DropdownMenu`
 é um `TextField`, que só guarda uma `String`. Para pintar o "↑ Def. Esp." de

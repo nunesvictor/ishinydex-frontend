@@ -588,7 +588,19 @@ A terceira aba lista **todos** os espécimes, depositados ou não:
     confirmação com resumo e aviso de que não dá para desfazer;
   - `PATCH /specimens/bulk/` é tudo ou nada; gênero impossível para algum
     espécime → `GenderConflictFailure` com a lista, e o diálogo oferece
-    "Desmarcar estes".
+    "Desmarcar estes"; Pokébola impossível no jogo de algum (#439) →
+    `BallConflictFailure`, e o diálogo oferece "Tirar os N e aplicar" (tira
+    os do conflito e aplica nos outros, sem perguntar de novo).
+- **Pokébola pelo jogo de origem** (#439): o catálogo traz `originBalls`
+  (backend#144), as bolas possíveis em cada grupo de versões com o caminho
+  (captura, só ovo, só presente/evento, não confirmada), lido por
+  `Catalog.originBalls`. Vale o jogo do OT; sem ele, todos os jogos da marca
+  escolhida; no GO Park, o GO. Sem jogo nem marca, com um jogo que a
+  curadoria não cobre ou com um catálogo antigo, não há regra (tudo vale).
+  O backend local confere ao cadastrar e editar (`FakeBackend.ballAllowed`,
+  erro no campo `pokeball`) e no lote; o formulário só oferece as possíveis;
+  um valor de antes da regra aparece com aviso no detalhe e no filtro "Só
+  com Pokébola impossível"
 - **Libertar em lote** (mesma seleção, botão "Libertar em lote"): antes de
   confirmar, pergunta à API quantos dos marcados estão depositados
   (`GET /specimens/ids/?id=...&available=false`), porque parte deles pode

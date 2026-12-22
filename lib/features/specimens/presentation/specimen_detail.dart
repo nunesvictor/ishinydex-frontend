@@ -17,6 +17,7 @@ import 'package:ishinydex/features/personal_dex/presentation/widgets/form_sheet.
 import 'package:ishinydex/features/specimens/domain/models.dart';
 import 'package:ishinydex/features/specimens/presentation/location_flow.dart';
 import 'package:ishinydex/features/specimens/presentation/specimen_form_page.dart';
+import 'package:ishinydex/features/specimens/presentation/specimen_labels.dart';
 import 'package:ishinydex/features/specimens/presentation/widgets/specimen_extras.dart';
 import 'package:ishinydex/features/specimens/presentation/widgets/specimen_headline.dart';
 import 'package:ishinydex/features/specimens/specimen_providers.dart';
@@ -115,6 +116,9 @@ class _Details extends ConsumerWidget {
                       specimen.originVersion,
                   tabsKey: ValueKey('tabs-${specimen.id}'),
                   highlightAbility: specimen.ability,
+                  notice: ref.watch(ballAllowedProvider)(specimen)
+                      ? null
+                      : _ImpossibleBall(specimen),
                   chips: [
                     if (specimen.isDeposited)
                       Chip(
@@ -288,4 +292,59 @@ class _Details extends ConsumerWidget {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// O aviso de Pokébola impossível no jogo de origem (#439): o valor veio de
+/// antes da validação; a troca é em Editar.
+class _ImpossibleBall extends ConsumerWidget {
+  const _ImpossibleBall(this.specimen);
+
+  final Specimen specimen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final ball = specimen.pokeball!;
+    final options =
+        ref.watch(specimenOptionsProvider).value ?? const SpecimenOptions();
+
+    return Card(
+      key: const ValueKey('impossible-ball'),
+      margin: EdgeInsets.zero,
+      color: colors.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            Icon(Icons.warning_amber_rounded, color: colors.onErrorContainer),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    l10n.impossibleBallTitle,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: colors.onErrorContainer,
+                    ),
+                  ),
+                  Text(
+                    '${l10n.ballNotPossible(l10n.choiceOf(options.pokeball, ball) ?? prettifyName(ball), version: specimen.originVersion, mark: specimen.originMark)} '
+                    '${l10n.ballCheckInEdit}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onErrorContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

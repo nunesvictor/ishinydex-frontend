@@ -51,6 +51,10 @@ sealed class Problem with _$Problem {
 
   /// O gênero pedido no lote não é possível para [count] espécimes.
   const factory Problem.impossibleGender(int count) = ImpossibleGenderProblem;
+
+  /// A Pokébola não é possível no jogo de origem de [count] espécimes
+  /// (#439).
+  const factory Problem.impossibleBall(int count) = ImpossibleBallProblem;
   const factory Problem.championsHomeOnly() = ChampionsHomeOnlyProblem;
   const factory Problem.championsNoRelease() = ChampionsNoReleaseProblem;
 

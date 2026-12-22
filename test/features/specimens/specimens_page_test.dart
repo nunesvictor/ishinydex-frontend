@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ishinydex/core/config/env.dart';
 import 'package:ishinydex/core/network/app_failure.dart';
 import 'package:ishinydex/core/network/paginated.dart';
 import 'package:ishinydex/core/widgets/mark_icons.dart';
 import 'package:ishinydex/core/widgets/menu_chip.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
+import 'package:ishinydex/features/catalog/domain/catalog.dart';
 import 'package:ishinydex/features/specimens/domain/models.dart';
 import 'package:ishinydex/features/specimens/presentation/specimen_form_page.dart';
 import 'package:ishinydex/features/specimens/presentation/specimens_page.dart';
@@ -13,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../fixtures/api_fixtures.dart';
+import '../../fixtures/catalog_fixture.dart';
 import '../../helpers/helpers.dart';
 import '../../helpers/mocks.dart';
 
@@ -590,6 +593,78 @@ void main() {
       // A lista recarregou com a pokébola nova.
       expect(ballSprite('Beast Ball'), findsWidgets);
       expect((await backend.fetchSpecimen(saur.id)).pokeball, 'beast-ball');
+    });
+
+    testWidgets('Pokébola impossível: nada muda; tirar e aplicar (#439)', (
+      tester,
+    ) async {
+      final json = catalogJson();
+      final choices = json['choices'] as Map<String, dynamic>;
+      final backend = FakeBackend.fromCatalog(
+        Catalog.fromJson({
+          ...json,
+          'choices': {
+            ...choices,
+            'pokeball': [
+              {'value': 'poke-ball', 'label': 'Poké Ball'},
+              {'value': 'great-ball', 'label': 'Great Ball'},
+            ],
+          },
+          'originBalls': [
+            {
+              'versionGroup': 'scarlet-violet',
+              'capture': ['poke-ball'],
+            },
+          ],
+        }, spriteBase: Env.defaultSpritesBaseUrl),
+      );
+      final sc = backend.addTrainer(
+        name: 'Sc',
+        trainerId: '3',
+        version: 'scarlet',
+      );
+      final blocked = backend.addSpecimen(formId: 1, ot: sc, nickname: 'Sc1');
+      final free = backend.addSpecimen(formId: 1, nickname: 'Livre');
+      final only = backend.addSpecimen(formId: 1, ot: sc, nickname: 'Sc2');
+      await pumpFullApp(tester, size: compactSize, backend: backend);
+      await openSpecimensTab(tester);
+
+      Future<void> editGreat() => applyEdit(tester, () async {
+        await tester.tap(find.text('Pokébola'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Great Ball'));
+        await tester.pumpAndSettle();
+      });
+
+      // Só os impossíveis: sem a quem aplicar, só o OK.
+      await tester.longPress(specimenTile(only));
+      await tester.pumpAndSettle();
+      await editGreat();
+      expect(find.text('Pokébola impossível'), findsOneWidget);
+      expect(find.textContaining('e aplicar'), findsNothing);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selecionado'), findsOneWidget);
+
+      await tester.tap(specimenTile(blocked));
+      await tester.tap(specimenTile(free));
+      await tester.pumpAndSettle();
+      await tester.tap(specimenTile(only));
+      await tester.pumpAndSettle();
+      await editGreat();
+      expect(
+        find.textContaining(
+          'Esta Pokébola não é possível no jogo de 1 espécime. Nenhum '
+          'espécime foi alterado.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('(#$blocked)'), findsOneWidget);
+      await tester.tap(find.text('Tirar esse 1 e aplicar'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 espécime atualizado.'), findsOneWidget);
+      expect((await backend.fetchSpecimen(free)).pokeball, 'great-ball');
+      expect((await backend.fetchSpecimen(blocked)).pokeball, isNull);
     });
 
     testWidgets('conflito de gênero: nada muda; desmarcar e seguir', (

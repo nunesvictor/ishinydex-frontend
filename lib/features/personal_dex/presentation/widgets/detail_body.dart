@@ -28,6 +28,7 @@ class DetailBody extends StatelessWidget {
     this.subtitle,
     this.caption,
     this.position,
+    this.notice,
     this.summaryLabel,
     this.highlightAbility,
     this.chips = const [],
@@ -50,6 +51,9 @@ class DetailBody extends StatelessWidget {
 
   /// No lugar do [caption]: a posição com as setas de navegação do slot.
   final Widget? position;
+
+  /// Um aviso logo abaixo do cabeçalho, como a Pokébola impossível (#439).
+  final Widget? notice;
 
   /// A forma do detalhe; `null` se o espécime não tiver a forma carregada
   /// (sem abas: só os chips, os campos e o [footer]).
@@ -139,6 +143,7 @@ class DetailBody extends StatelessWidget {
       spacing: 12,
       children: [
         header,
+        ?notice,
         ?position,
         if (formId == null)
           Column(

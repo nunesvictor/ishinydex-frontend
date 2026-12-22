@@ -1,11 +1,53 @@
 import 'package:intl/intl.dart';
 import 'package:ishinydex/core/utils/format.dart';
+import 'package:ishinydex/core/utils/origin_mark.dart';
+import 'package:ishinydex/features/catalog/domain/catalog.dart';
 import 'package:ishinydex/features/specimens/domain/models.dart';
 import 'package:ishinydex/l10n/app_localizations.dart';
 
 /// Os textos dos modelos de espécimes no idioma da tela
 /// (ishinydex-frontend#178): o domínio guarda só os valores.
 extension SpecimenLabels on AppLocalizations {
+  /// "Só as possíveis em Scarlet, o jogo do OT." ou, sem ele (ou no GO
+  /// Park), "...com a marca Hisui." (#439). `null` sem jogo nem marca.
+  String? ballScope({String? version, String? mark}) =>
+      _byOrigin(version, mark, ballScopeGame, ballScopeMark);
+
+  /// "A Feather Ball não é possível em Scarlet, o jogo do OT." ou "...com a
+  /// marca Hisui." (#439). `null` sem jogo nem marca.
+  String? ballNotPossible(String ball, {String? version, String? mark}) =>
+      _byOrigin(
+        version,
+        mark,
+        (game) => ballNotPossibleGame(ball, game),
+        (label) => ballNotPossibleMark(ball, label),
+      );
+
+  String? _byOrigin(
+    String? version,
+    String? mark,
+    String Function(String game) ofGame,
+    String Function(String mark) ofMark,
+  ) {
+    if (version != null && mark != OriginMark.go.slug) {
+      return ofGame(versionLabel(version));
+    }
+    return switch (OriginMark.fromSlug(mark)) {
+      final m? => ofMark(m.label),
+      null => null,
+    };
+  }
+
+  /// Por onde a Pokébola [ball] chega no jogo (#439); capturar, o caminho
+  /// comum, não tem texto.
+  String? ballPath(String ball, BallPath? path) => switch (path) {
+    null || BallPath.capture => null,
+    BallPath.egg => ballPathEgg,
+    BallPath.gift => ballPathGift,
+    BallPath.doubt when ball == 'cherish-ball' => ballPathGiftDoubt,
+    BallPath.doubt => ballPathDoubt,
+  };
+
   String ordering(SpecimenOrdering ordering) => switch (ordering) {
     SpecimenOrdering.box => orderingBox,
     SpecimenOrdering.national => orderingNational,

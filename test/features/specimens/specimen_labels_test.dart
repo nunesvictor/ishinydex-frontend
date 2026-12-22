@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
+import 'package:ishinydex/features/catalog/domain/catalog.dart';
 import 'package:ishinydex/features/personal_dex/domain/models.dart';
 import 'package:ishinydex/features/personal_dex/presentation/dex_labels.dart';
 import 'package:ishinydex/features/specimens/domain/models.dart';
@@ -18,6 +19,20 @@ void main() {
     expect(en.huntDuration(DateTime(2024, 6, 12), day), '2 years');
     expect(en.awayFor(day, today: day), 'today');
     expect(en.awayFor(DateTime(2026, 9, 13), today: day), '1 day ago');
+  });
+
+  test('o caminho da Pokébola e o jogo de origem (#439)', () {
+    expect(en.ballPath('poke-ball', BallPath.capture), isNull);
+    expect(en.ballPath('poke-ball', null), isNull);
+    expect(en.ballPath('moon-ball', BallPath.egg), 'Egg only');
+    expect(en.ballPath('cherish-ball', BallPath.gift), 'Gift or event only');
+    expect(en.ballPath('safari-ball', BallPath.doubt), 'Not confirmed');
+    expect(pt.ballPath('safari-ball', BallPath.doubt), 'Não confirmado');
+    expect(pt.ballScope(), isNull);
+    expect(
+      en.ballScope(version: 'lets-go-pikachu', mark: 'go'),
+      'Only the ones possible with the GO mark.',
+    );
   });
 
   test('choiceOf: a opção, o valor formatado ou nada', () {

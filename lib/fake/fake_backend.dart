@@ -2350,6 +2350,7 @@ class FakeBackend
       hunt: hunt,
     ).withOrigin(_originMarkOf, _otVersion(draft.ot));
     _validateAlpha(specimen);
+    _validateBall(specimen);
     _specimens[id] = specimen;
     return specimen;
   }
@@ -2442,6 +2443,21 @@ class FakeBackend
         );
       }
     }
+    // Pokébola impossível no jogo de algum (#439): nada muda.
+    if (changes.pokeball case SetTo(value: final String ball)
+        when ball.isNotEmpty) {
+      final conflicts = [
+        for (final id in unique.toList()..sort())
+          if (!ballAllowed(_withChanges(_specimens[id]!, changes)))
+            (id: id, formName: _specimens[id]!.formName!),
+      ];
+      if (conflicts.isNotEmpty) {
+        throw BallConflictFailure(
+          conflicts,
+          problem: Problem.impossibleBall(conflicts.length),
+        );
+      }
+    }
     for (final id in unique) {
       _specimens[id] = _applyChanges(_specimens[id]!, changes);
     }
@@ -2522,6 +2538,27 @@ class FakeBackend
     }
   }
 
+  /// A Pokébola de [s] é possível no jogo de origem dele (#439): o do OT
+  /// ou, sem ele, a marca. Sem bola, sem jogo nem marca, ou sem um catálogo
+  /// que diga, vale.
+  bool ballAllowed(Specimen s) {
+    final ball = s.pokeball;
+    if (ball == null || ball.isEmpty) return true;
+    final allowed = catalog?.originBalls(
+      version: s.originVersion,
+      mark: s.originMark,
+    );
+    return allowed == null || allowed.containsKey(ball);
+  }
+
+  void _validateBall(Specimen specimen) {
+    if (!ballAllowed(specimen)) {
+      throw const ValidationFailure({
+        'pokeball': [Problem.impossibleBall(1)],
+      });
+    }
+  }
+
   void _validateAlpha(Specimen specimen) {
     if (specimen.isAlpha &&
         !_alphaAllowed(specimen.form, specimen.originMark)) {
@@ -2585,6 +2622,7 @@ class FakeBackend
         ? edited.withOrigin(_originMarkOf, specimen.originVersion)
         : edited.withOrigin(_originMarkOf, _otVersion(draft.ot));
     _validateAlpha(updated);
+    _validateBall(updated);
     _specimens[specimenId] = updated;
     return updated;
   }
@@ -3067,6 +3105,7 @@ class FakeBackend
         (query.ids.isEmpty || query.ids.contains(s.id)) &&
         (!query.shinyOnly || s.isShiny) &&
         (!query.alphaOnly || s.isAlpha) &&
+        (!query.impossibleBall || !ballAllowed(s)) &&
         (!query.hasPokeballFilter ||
             query.pokeballs.contains(s.pokeball) ||
             (query.withoutPokeball && s.pokeball == null)) &&
