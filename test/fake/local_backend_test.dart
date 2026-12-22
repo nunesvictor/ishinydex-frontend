@@ -506,6 +506,23 @@ void main() {
       expect((await backend.fetchSpecimen(other.id)).isAlpha, isTrue);
     });
 
+    test('lote com alfa e shiny bloqueados desfaz os dois (#457)', () async {
+      final backend = FakeBackend.local(withAlphas);
+      // A forma 2 não pode ser alfa e fica shiny locked.
+      await backend.createShinyLock(
+        ShinyLockDraft(caption: 'Dois', forms: [backend.formRefOf(2)!]),
+      );
+      final id = (await backend.create(
+        const SpecimenDraft(form: 2, ability: ''),
+      )).id;
+      const both = SpecimenChanges(isShiny: SetTo(true), isAlpha: SetTo(true));
+      expect(await backend.countShinyBlocked(ids: [id], changes: both), 1);
+      expect(await backend.countAlphaBlocked(ids: [id], changes: both), 1);
+      await backend.bulkUpdate(ids: [id], changes: both);
+      final result = await backend.fetchSpecimen(id);
+      expect((result.isShiny, result.isAlpha), (false, false));
+    });
+
     test('countAlphaBlocked: quantos o lote não marca alfa (#366)', () async {
       final backend = FakeBackend.local(withAlphas);
       Future<int> trainer(String version) async => (await backend.createTrainer(

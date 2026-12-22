@@ -52,21 +52,37 @@ Future<SpecimenChanges?> showBulkEditSheet(BuildContext context, int count) {
 /// [alphaBlocked] é quantos dos [count] não podem ficar alfa (#366): o
 /// aviso diz antes de aplicar. Se nenhum pode e o alfa é a única mudança
 /// ([onlyAlpha]), nada mudaria, e "Aplicar" fica desabilitado.
+///
+/// [shinyBlocked] faz o mesmo para o shiny (#457): quantos são de forma
+/// shiny locked e ficam sem shiny, com [onlyShiny] quando o shiny é a
+/// única mudança.
 Future<bool> confirmBulkEdit(
   BuildContext context, {
   required int count,
   required List<String> summary,
   int alphaBlocked = 0,
   bool onlyAlpha = false,
+  int shinyBlocked = 0,
+  bool onlyShiny = false,
 }) async {
-  final none = alphaBlocked >= count;
-  final warning = alphaBlocked == 0
-      ? null
-      : !none
-      ? context.l10n.bulkAlphaSomeBlocked(alphaBlocked, count)
-      : onlyAlpha
-      ? context.l10n.bulkAlphaNoneNothing(count)
-      : context.l10n.bulkAlphaNoneOthers(count);
+  final l10n = context.l10n;
+  final noAlpha = alphaBlocked >= count;
+  final noShiny = shinyBlocked >= count;
+  final warnings = [
+    if (alphaBlocked > 0 && !noAlpha)
+      l10n.bulkAlphaSomeBlocked(alphaBlocked, count)
+    else if (alphaBlocked > 0 && onlyAlpha)
+      l10n.bulkAlphaNoneNothing(count)
+    else if (alphaBlocked > 0)
+      l10n.bulkAlphaNoneOthers(count),
+    if (shinyBlocked > 0 && !noShiny)
+      l10n.bulkShinySomeLocked(shinyBlocked, count)
+    else if (shinyBlocked > 0 && onlyShiny)
+      l10n.bulkShinyNoneNothing(count)
+    else if (shinyBlocked > 0)
+      l10n.bulkShinyNoneOthers(count),
+  ];
+  final nothing = (noAlpha && onlyAlpha) || (noShiny && onlyShiny);
   return await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -78,9 +94,9 @@ Future<bool> confirmBulkEdit(
             spacing: 4,
             children: [
               for (final line in summary) Text('• $line'),
-              if (warning != null) ...[
+              for (final warning in warnings) ...[
                 const SizedBox(height: 8),
-                _AlphaWarning(warning),
+                _BlockedWarning(warning),
               ],
               const SizedBox(height: 8),
               Text(context.l10n.cannotUndoShort),
@@ -92,9 +108,7 @@ Future<bool> confirmBulkEdit(
               child: Text(context.l10n.cancel),
             ),
             FilledButton(
-              onPressed: none && onlyAlpha
-                  ? null
-                  : () => Navigator.of(context).pop(true),
+              onPressed: nothing ? null : () => Navigator.of(context).pop(true),
               child: Text(context.l10n.applyAction),
             ),
           ],
@@ -103,8 +117,9 @@ Future<bool> confirmBulkEdit(
       false;
 }
 
-class _AlphaWarning extends StatelessWidget {
-  const _AlphaWarning(this.text);
+/// Aviso de quem fica como está no lote (alfa ou shiny).
+class _BlockedWarning extends StatelessWidget {
+  const _BlockedWarning(this.text);
 
   final String text;
 

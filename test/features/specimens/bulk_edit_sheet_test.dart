@@ -252,6 +252,8 @@ void main() {
       List<String> summary = const ['Pokébola → Dive Ball'],
       int alphaBlocked = 0,
       bool onlyAlpha = false,
+      int shinyBlocked = 0,
+      bool onlyShiny = false,
       Size size = compactSize,
       Locale locale = portuguese,
     }) async {
@@ -267,6 +269,8 @@ void main() {
                 summary: summary,
                 alphaBlocked: alphaBlocked,
                 onlyAlpha: onlyAlpha,
+                shinyBlocked: shinyBlocked,
+                onlyShiny: onlyShiny,
               ),
             ),
             child: const Text('abrir'),
@@ -418,6 +422,52 @@ void main() {
       expect(
         find.text(
           'None of the 41 can be alpha (origin mark or form): the other '
+          'changes still apply.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    test('em inglês: a mensagem depois do lote (#457)', () {
+      expect(
+        enText.specimensUpdatedShinyBlocked(10, 2),
+        '10 specimens updated; 2 are shiny locked and stay non-shiny.',
+      );
+      expect(
+        enText.specimensUpdatedAlphaShinyBlocked(12, 3, 1),
+        "12 specimens updated; 3 can't be alpha and 1 is shiny locked.",
+      );
+    });
+
+    testWidgets('em inglês: shiny locked (#457)', (tester) async {
+      await pumpConfirm(tester, 12, shinyBlocked: 2, locale: english);
+      expect(
+        find.text('2 of the 12 are shiny-locked forms and stay non-shiny.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      final results = await pumpConfirm(
+        tester,
+        1,
+        shinyBlocked: 1,
+        onlyShiny: true,
+        locale: english,
+      );
+      expect(
+        find.text('The specimen is a shiny-locked form: nothing will change.'),
+        findsOneWidget,
+      );
+      // Nada mudaria: "Apply" não responde.
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(results, isEmpty);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await pumpConfirm(tester, 41, shinyBlocked: 41, locale: english);
+      expect(
+        find.text(
+          'All 41 are shiny-locked forms and stay non-shiny: the other '
           'changes still apply.',
         ),
         findsOneWidget,

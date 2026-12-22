@@ -226,6 +226,10 @@ class FakeBackend
       if (catalog.evolvesFromForm(id) case final from?) {
         backend._evolvesFrom[id] = from;
       }
+      if (catalog.formChangesOf(id) case final changes
+          when changes.isNotEmpty) {
+        backend._formChanges[id] = changes;
+      }
     }
     for (final lock in catalog.shinyLocks) {
       backend.addShinyLock(
@@ -260,6 +264,10 @@ class FakeBackend
       backend._categories[id] = catalog.category(id);
       if (catalog.evolvesFromForm(id) case final from?) {
         backend._evolvesFrom[id] = from;
+      }
+      if (catalog.formChangesOf(id) case final changes
+          when changes.isNotEmpty) {
+        backend._formChanges[id] = changes;
       }
     }
     if (records.isEmpty) {
@@ -884,6 +892,18 @@ class FakeBackend
 
   /// Forma → forma da qual evolui (no backend, `evolves_from_species`).
   final _evolvesFrom = <int, int>{};
+
+  /// Forma → as formas em que ela pode trocar num jogo e voltar assim ao
+  /// HOME (#456): os grupos `formChanges` do catálogo.
+  final _formChanges = <int, Set<int>>{};
+
+  /// As formas do grupo trocam entre si (#456); para os testes e o
+  /// catálogo.
+  void addFormChanges(List<int> group) {
+    for (final id in group) {
+      (_formChanges[id] ??= {}).addAll(group.where((other) => other != id));
+    }
+  }
 
   /// `gender_rate` da espécie de cada forma (a API não expõe; a regra do
   /// lote usa).
@@ -2500,18 +2520,37 @@ class FakeBackend
   }
 
   Specimen _applyChanges(Specimen s, SpecimenChanges c) {
-    final result = _withChanges(s, c);
+    var result = _withChanges(s, c);
     // O lote não marca alfa quem não pode ser (#362).
     if (c.isAlpha case SetTo(value: true)
         when !_alphaAllowed(result.form, result.originMark)) {
-      return result.copyWith(isAlpha: s.isAlpha);
+      result = result.copyWith(isAlpha: s.isAlpha);
     }
-    // Nem shiny em forma shiny locked (#446).
-    if (c.isShiny case SetTo(value: true)
-        when !s.isShiny && _lockOf(s.form) == ShinyLockType.unobtainable) {
-      return result.copyWith(isShiny: false, hunt: null);
+    // Nem shiny em forma shiny locked (#446). Independe do alfa: um lote
+    // com os dois desfaz os dois (#457).
+    if (_shinyBlocked(s, c)) {
+      result = result.copyWith(isShiny: false, hunt: null);
     }
     return result;
+  }
+
+  /// O lote [c] marca shiny, mas [s] é de forma shiny locked e não era
+  /// shiny: ele fica como está (#446, #457).
+  bool _shinyBlocked(Specimen s, SpecimenChanges c) =>
+      c.isShiny == const SetTo(true) &&
+      !s.isShiny &&
+      _lockOf(s.form) == ShinyLockType.unobtainable;
+
+  @override
+  Future<int> countShinyBlocked({
+    required List<int> ids,
+    required SpecimenChanges changes,
+  }) async {
+    await _delay();
+    return ids.toSet().where((id) {
+      final s = _specimens[id];
+      return s != null && _shinyBlocked(s, changes);
+    }).length;
   }
 
   /// [s] com as mudanças do lote, a marca de origem já pelo OT novo.
@@ -2987,6 +3026,28 @@ class FakeBackend
   }
 
   /// [to] evolui, direta ou indiretamente, de [from].
+  /// [from] pode voltar ao HOME como [to]: evoluiu ou trocou de forma.
+  bool _returnsAs(int from, int to) =>
+      _evolvesInto(from, to) || (_formChanges[from]?.contains(to) ?? false);
+
+  /// As formas com que o espécime pode voltar ao HOME (#456): as evoluções
+  /// (pelo id da forma) e as outras formas do grupo dele.
+  @override
+  Future<List<FormRef>> fetchReturnForms(int specimenId) async {
+    await _delay();
+    final specimen = _specimens[specimenId];
+    if (specimen == null) throw const NotFoundFailure();
+    final from = specimen.form;
+    final evolutions = [
+      for (final id in _evolvesFrom.keys)
+        if (_evolvesInto(from, id)) id,
+    ]..sort();
+    return [
+      for (final id in [...evolutions, ...?_formChanges[from]])
+        if (_forms[id] case final form?) _formRef(form),
+    ];
+  }
+
   bool _evolvesInto(int from, int to) {
     var current = _evolvesFrom[to];
     while (current != null && current != from) {
@@ -3013,14 +3074,15 @@ class FakeBackend
     null => null,
   };
 
-  /// Como `POST /specimens/{id}/evolve/`: só evolução (direta ou não); a
-  /// habilidade vai para a do mesmo slot e o espécime sai do slot.
+  /// Como `POST /specimens/{id}/evolve/`: evolução (direta ou não) ou
+  /// troca para outra forma do grupo (#456); a habilidade vai para a do
+  /// mesmo slot e o espécime sai do slot.
   @override
   Future<Specimen> evolve(int specimenId, {required int formId}) async {
     await _delay();
     final specimen = _specimens[specimenId];
     if (specimen == null) throw const NotFoundFailure();
-    if (!_evolvesInto(specimen.form, formId) || !_forms.containsKey(formId)) {
+    if (!_returnsAs(specimen.form, formId) || !_forms.containsKey(formId)) {
       throw const ValidationFailure({
         'form': [Problem.notAnEvolution()],
       });

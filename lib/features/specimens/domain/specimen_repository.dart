@@ -34,6 +34,14 @@ abstract interface class SpecimenRepository {
     required SpecimenChanges changes,
   });
 
+  /// Quantos dos [ids] o lote [changes] não consegue marcar como shiny: os
+  /// de forma shiny locked que não eram shiny (#457). 0 quando o lote não
+  /// marca shiny.
+  Future<int> countShinyBlocked({
+    required List<int> ids,
+    required SpecimenChanges changes,
+  });
+
   /// Formas cujo nome contém [search] (primeiros resultados).
   Future<List<FormRef>> searchForms(String search);
 
@@ -97,7 +105,11 @@ abstract interface class SpecimenRepository {
   /// ou nada. Devolve quantos mudaram de lugar.
   Future<int> transfer(List<int> ids, {required int? saveId});
 
-  /// O espécime evoluiu fora do HOME: passa a ser a forma [formId] e sai do
-  /// slot da forma antiga.
+  /// O espécime evoluiu ou trocou de forma fora do HOME (#456): passa a
+  /// ser a forma [formId] e sai do slot da forma antiga.
   Future<Specimen> evolve(int specimenId, {required int formId});
+
+  /// As formas com que o espécime pode voltar ao HOME (#456): as evoluções
+  /// e as outras formas do grupo dele. Vazio: só volta igual.
+  Future<List<FormRef>> fetchReturnForms(int specimenId);
 }
