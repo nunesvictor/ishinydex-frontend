@@ -149,18 +149,24 @@ abstract class ShinyHunt with _$ShinyHunt {
     return hunt.copyWith(miss: m.clamp(0, 1));
   }
 
-  /// A contagem digitada: a diferença entra com as odds atuais. Nos
-  /// métodos de cadeia, isso é uma estimativa.
+  /// A contagem digitada. Sem cadeia, a diferença entra com as odds
+  /// atuais. Nos métodos de cadeia, ela entra na cadeia atual, um encontro
+  /// por vez, como no +1 (#461): a cadeia, a maior cadeia e as odds andam
+  /// juntas. Fica marcada como estimativa: não dá para saber se a cadeia
+  /// quebrou no meio.
   ShinyHunt withCount(OddsRule rule, int value, {required bool hasCharm}) {
+    if (rule.hasChain) {
+      return advanced(
+        rule,
+        value - count,
+        hasCharm: hasCharm,
+      ).copyWith(estimated: estimated || (value != count && value > 0));
+    }
     final p = chance(rule, hasCharm: hasCharm);
     final m =
         missChance(rule, hasCharm: hasCharm) *
         pow(1 - p, value - count).toDouble();
-    return copyWith(
-      count: value,
-      miss: value == 0 ? 1 : m.clamp(0, 1),
-      estimated: estimated || (rule.hasChain && value != count),
-    );
+    return copyWith(count: value, miss: value == 0 ? 1 : m.clamp(0, 1));
   }
 
   /// "Quebrou": a cadeia volta a 0; o total e a maior cadeia ficam.

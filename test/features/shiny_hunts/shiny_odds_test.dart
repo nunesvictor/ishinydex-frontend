@@ -323,6 +323,26 @@ void main() {
       expect(hunt.withCount(sos, 0, hasCharm: false).estimated, isFalse);
     });
 
+    test('contagem digitada na cadeia: a cadeia e as odds andam (#461)', () {
+      // Digitar 32 é o mesmo que 32 toques no +1.
+      final typed = hunt.withCount(sos, 32, hasCharm: true);
+      final tapped = hunt.advanced(sos, 32, hasCharm: true);
+      expect((typed.count, typed.chain, typed.bestChain), (32, 32, 32));
+      expect(typed.miss, closeTo(tapped.miss!, 1e-12));
+      expect(
+        typed.chance(sos, hasCharm: true),
+        tapped.chance(sos, hasCharm: true),
+      );
+      // Depois do "Quebrou", digitar soma na cadeia nova; a maior fica.
+      final after = tapped.broken().withCount(sos, 40, hasCharm: true);
+      expect((after.count, after.chain, after.bestChain), (40, 8, 32));
+      // Para baixo, a cadeia desce junto; zerar limpa a estimativa da vez.
+      final lower = typed.withCount(sos, 20, hasCharm: true);
+      expect((lower.count, lower.chain), (20, 20));
+      final zero = hunt.withCount(sos, 0, hasCharm: true);
+      expect((zero.count, zero.chain, zero.miss), (0, 0, 1));
+    });
+
     test('registro no fim: odds, múltiplo e maior cadeia', () {
       final now = DateTime(2026, 10, 9);
       final h = hunt.copyWith(method: 'm').advanced(sos, 40, hasCharm: true);
