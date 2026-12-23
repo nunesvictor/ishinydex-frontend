@@ -156,10 +156,8 @@ void main() {
     await tester.pump(const Duration(seconds: 15));
     expect(find.text('300 encontros/h'), findsOne);
     expect(find.text('nesta sessão · 0 min'), findsOne);
-    // 1/100 com 14 encontros: 0,14×. Até 1×, 2× e 3× nesse ritmo.
-    for (final m in [1, 2, 3]) {
-      expect(find.byKey(ValueKey('hunt-pace-mark-$m')), findsOne);
-    }
+    // 1/100 com 14 encontros: 0,14×. Só a próxima marca, 1× (#469).
+    expect(find.byKey(const ValueKey('hunt-pace-mark-2')), findsNothing);
     expect(find.text('até 1× 18 min', findRichText: true), findsOne);
 
     await close(tester);
@@ -269,7 +267,7 @@ void main() {
 
     await paced(never.id);
     expect(find.text('until 1× —', findRichText: true), findsOne);
-    expect(find.text('until 3× —', findRichText: true), findsOne);
+    expect(find.text('until 2× —', findRichText: true), findsNothing);
     await tap(tester, find.byTooltip('Leave focus mode'));
   });
 
@@ -361,6 +359,36 @@ void main() {
     expect(find.byKey(const ValueKey('hunt-recording')), findsOne);
     await tap(tester, find.text('Parar'));
     expect((await hunt(h.id)).running, isFalse);
+    await close(tester);
+  });
+
+  testWidgets('na unidade cadeia, o número são os encontros (#469)', (
+    tester,
+  ) async {
+    await add(
+      ShinyHunt(
+        id: 0,
+        form: 1,
+        save: saveId,
+        method: 'sos',
+        unit: 'chains',
+        count: 310,
+        chain: 261,
+        bestChain: 261,
+      ),
+    );
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const ValueKey('hunt-open-focus')));
+    expect(find.text('310'), findsOne);
+    expect(find.text('encontros · cadeia 261'), findsOne);
+    // O ritmo também é de encontros.
+    for (var i = 0; i < 4; i++) {
+      now = now.add(const Duration(seconds: 12));
+      await tap(tester, plusOne());
+    }
+    await tester.pump(const Duration(seconds: 15));
+    expect(find.text('300 encontros/h'), findsOne);
     await close(tester);
   });
 }

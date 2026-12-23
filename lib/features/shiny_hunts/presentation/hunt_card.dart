@@ -577,7 +577,12 @@ class _HuntCardState extends ConsumerState<HuntCard> {
               ),
               Text(
                 [
-                  l10n.huntUnit(hunt.unit),
+                  // Com a cadeia ao lado, o número são os encontros: "chain ·
+                  // cadeia 261" confundia (#469).
+                  if (chain && hunt.unit == 'chains')
+                    l10n.unitEncounters
+                  else
+                    l10n.huntUnit(hunt.unit),
                   if (chain) l10n.oddsChain(hunt.chain),
                 ].join(' · '),
                 key: const ValueKey('hunt-count-unit'),
