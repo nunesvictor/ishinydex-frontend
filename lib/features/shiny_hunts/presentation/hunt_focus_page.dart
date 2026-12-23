@@ -199,12 +199,21 @@ class HuntPacePanel extends StatelessWidget {
         hunt,
         rule,
         hasCharm: hasCharm,
+        // Só a próxima marca: com três, o pior caso quebrava em duas linhas
+        // (#469).
+        count: 1,
       ),
       null => const <OddsMark>[],
     };
     final number = NumberFormat.decimalPattern(l10n.localeName);
     final small = theme.textTheme.bodySmall;
-    // Duas linhas (#467): o ritmo com o tempo da sessão, e as marcas.
+    // Duas linhas (#467): o ritmo com o tempo da sessão, e a próxima marca.
+    // Na unidade "cadeia", o ritmo é de encontros, como o número (#469).
+    final unit = switch (odds) {
+      (:final rule, hasCharm: _) when rule.hasChain && hunt.unit == 'chains' =>
+        l10n.unitEncounters,
+      _ => l10n.huntUnit(hunt.unit),
+    };
     return Column(
       key: const ValueKey('hunt-pace'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -216,10 +225,7 @@ class HuntPacePanel extends StatelessWidget {
           spacing: 8,
           children: [
             Text(
-              l10n.pacePerHour(
-                number.format(perHour.round()),
-                l10n.huntUnit(hunt.unit),
-              ),
+              l10n.pacePerHour(number.format(perHour.round()), unit),
               style: theme.textTheme.titleSmall,
             ),
             Text(
@@ -228,30 +234,26 @@ class HuntPacePanel extends StatelessWidget {
             ),
           ],
         ),
-        if (marks.isNotEmpty)
-          Wrap(
-            spacing: 12,
-            children: [
-              for (final mark in marks)
-                Text.rich(
-                  key: ValueKey('hunt-pace-mark-${mark.multiple}'),
-                  TextSpan(
-                    children: [
-                      TextSpan(text: '${l10n.paceUntil(mark.multiple)} '),
-                      TextSpan(
-                        text: switch (mark.steps) {
-                          final steps? => timerLabel(
-                            Duration(minutes: (steps / perHour * 60).ceil()),
-                          ),
-                          null => l10n.paceUnreachable,
-                        },
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                  ),
-                  style: small,
+        for (final mark in marks)
+          Text.rich(
+            key: ValueKey('hunt-pace-mark-${mark.multiple}'),
+            TextSpan(
+              children: [
+                TextSpan(text: '${l10n.paceUntil(mark.multiple)} '),
+                TextSpan(
+                  text: switch (mark.steps) {
+                    final steps? => timerLabel(
+                      Duration(minutes: (steps / perHour * 60).ceil()),
+                    ),
+                    null => l10n.paceUnreachable,
+                  },
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-            ],
+              ],
+            ),
+            style: small,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
       ],
     );
