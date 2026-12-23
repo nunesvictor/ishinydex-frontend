@@ -44,9 +44,15 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
   /// Redesenha o ritmo: parado, ele cai com o tempo.
   Timer? _tick;
 
+  /// Ao voltar para o app, pede a tela acesa de novo (#467): o navegador a
+  /// solta quando o app vai para o fundo, e o `wakelock_plus` (o NoSleep.js
+  /// por baixo) não a pede de volta sozinho.
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_keepOn()));
     unawaited(_keepOn());
     _tick = Timer.periodic(const Duration(seconds: 15), (_) => setState(() {}));
   }
@@ -59,6 +65,7 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
   @override
   void dispose() {
     _tick?.cancel();
+    _lifecycle.dispose();
     unawaited(releaseScreen());
     super.dispose();
   }

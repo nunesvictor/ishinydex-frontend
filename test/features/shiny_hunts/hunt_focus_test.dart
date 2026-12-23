@@ -189,6 +189,18 @@ void main() {
       ),
       findsNothing,
     );
+    // O app vai para o fundo: o navegador solta a tela acesa. Na volta, a
+    // tela de foco pede de novo (#467).
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    wakelock.on = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(wakelock.on, isTrue);
+    expect(find.text('Tela acesa'), findsOne);
     await close(tester);
     expect(wakelock.on, isFalse);
   });

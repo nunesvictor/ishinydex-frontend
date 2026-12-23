@@ -408,7 +408,12 @@ outro:
   nada) a cada +1 e −1;
 - no cronômetro, o tempo grande e Iniciar/Parar largo.
 
-O painel das odds fica compacto (o "Quebrou" na linha da chance). Abre pelo item "Modo foco" do menu ••• do cartão ou tocando
+O painel das odds fica compacto (o "Quebrou" na linha da chance).
+
+No PWA, o navegador solta a tela acesa quando o app vai para o fundo, e o
+`wakelock_plus` (o NoSleep.js por baixo) não a pede de volta: ele esquece que
+tinha uma. Por isso, a tela de foco ouve a volta ao app
+(`AppLifecycleListener.onResume`) e pede de novo (#467). Abre pelo item "Modo foco" do menu ••• do cartão ou tocando
 no nome e no jogo. Enquanto ela está aberta, a tela fica acesa
 (`core/platform/screen_awake.dart`, sobre o `wakelock_plus`), com o selo
 "Tela acesa" no topo quando o aparelho atendeu. A caçada vem da lista: quando
