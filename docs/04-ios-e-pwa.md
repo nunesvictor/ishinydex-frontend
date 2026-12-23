@@ -269,7 +269,7 @@ python3 tool/icon/generate_icons.py
 | `web/icons/Icon-192.png` / `Icon-512.png` | Tela de Início do iPhone (`apple-touch-icon`) e PWA | Quadrado cheio: o iOS arredonda os cantos sozinho |
 | `web/icons/Icon-maskable-*.png` | Android | Desenho a 80%: o Android recorta o ícone (círculo, gota...) e só a área central é garantida |
 | `web/favicon.png` | Aba do navegador (16 px) | Só a estrela grande: as pequenas somem nesse tamanho |
-| `ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png` | App nativo (.ipa) | Tamanhos lidos do `Contents.json`; sem transparência, a Apple recusa ícone com canal alfa |
+| `ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png` | App nativo (.ipa) | Fundo **claro** (creme), para não confundir com o atalho na Tela de Início (#471); tamanhos lidos do `Contents.json`; sem transparência, a Apple recusa ícone com canal alfa |
 
 O iPhone guarda o ícone quando o atalho é criado: para ver um ícone novo,
 remova o atalho da Tela de Início e adicione de novo pelo Safari.
