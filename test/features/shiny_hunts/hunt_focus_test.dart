@@ -1,0 +1,255 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ishinydex/fake/fake_backend.dart';
+import 'package:ishinydex/features/catalog/domain/catalog.dart';
+import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
+import 'package:ishinydex/features/shiny_hunts/domain/shiny_odds.dart';
+import 'package:ishinydex/features/shiny_hunts/presentation/hunt_focus_page.dart';
+import 'package:ishinydex/features/shiny_hunts/presentation/hunt_lists.dart';
+import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
+import 'package:ishinydex/features/specimens/specimen_providers.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
+
+import '../../helpers/helpers.dart';
+
+/// O aparelho que atende o pedido de tela acesa.
+class _Wakelock extends WakelockPlusPlatformInterface
+    with MockPlatformInterfaceMixin {
+  bool on = false;
+
+  @override
+  Future<void> toggle({required bool enable}) async => on = enable;
+
+  @override
+  Future<bool> get enabled async => on;
+}
+
+const _methods = [
+  ShinyMethod(
+    id: 'random',
+    label: 'Encontro aleatório',
+    units: ['encounters', 'hours'],
+    versions: {},
+  ),
+  ShinyMethod(id: 'sr', label: 'Soft reset', units: ['resets'], versions: {}),
+  ShinyMethod(id: 'never', label: 'Nunca', units: ['encounters'], versions: {}),
+];
+
+final _rules = {
+  'random': const OddsRule(
+    method: 'random',
+    versions: {},
+    kind: OddsKind.chance,
+    odds: 100,
+  ),
+  'never': const OddsRule(
+    method: 'never',
+    versions: {},
+    kind: OddsKind.rolls,
+    rolls: 0,
+  ),
+};
+
+void main() {
+  final start = DateTime(2026, 12, 23, 10);
+  late DateTime now;
+  late FakeBackend backend;
+  late int saveId;
+  final original = wakelockPlusPlatformInstance;
+
+  setUp(() async {
+    now = start;
+    backend = FakeBackend.seeded();
+    final ot = backend.addTrainer(
+      name: 'Ash',
+      trainerId: '1',
+      version: 'scarlet',
+    );
+    saveId = (await backend.createSave(trainerId: ot)).id;
+  });
+
+  tearDown(() => wakelockPlusPlatformInstance = original);
+
+  Future<ShinyHunt> add(ShinyHunt hunt) => backend.saveShinyHunt(hunt);
+
+  Future<ShinyHunt> hunt(int id) async =>
+      (await backend.fetchShinyHunts()).firstWhere((h) => h.id == id);
+
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = compactSize,
+    Locale locale = portuguese,
+  }) => pumpWidgetApp(
+    tester,
+    const Scaffold(body: HuntCards(paused: false)),
+    size: size,
+    locale: locale,
+    hunts: backend,
+    overrides: [
+      fakeBackendProvider.overrideWithValue(backend),
+      clockProvider.overrideWithValue(() => now),
+      shinyMethodsProvider.overrideWithValue(
+        (_, {fromGo = false, formId}) => _methods,
+      ),
+      huntableInProvider.overrideWithValue((_, _) => true),
+      oddsRuleProvider.overrideWithValue((method, _) => _rules[method]),
+    ],
+  );
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder.first);
+    await tester.tap(finder.first);
+    await tester.pumpAndSettle();
+  }
+
+  Finder plusOne() => find.widgetWithText(FilledButton, '1');
+
+  Future<void> close(WidgetTester tester) async {
+    await tap(tester, find.byTooltip('Sair do modo foco'));
+    expect(find.byType(HuntFocusPage), findsNothing);
+  }
+
+  testWidgets('pelo menu: o cartão maior, o +1 e o ritmo da sessão', (
+    tester,
+  ) async {
+    final h = await add(
+      ShinyHunt(id: 0, form: 1, save: saveId, method: 'random', count: 10),
+    );
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await tap(tester, find.byTooltip('Mais ações'));
+    await tap(tester, find.text('Modo foco'));
+
+    expect(find.byType(HuntFocusPage), findsOne);
+    // Sem o plugin, a tela não fica acesa: sem o selo.
+    expect(find.byKey(const ValueKey('focus-screen-on')), findsNothing);
+    // No modo foco, o menu não oferece o modo foco.
+    await tap(tester, find.byTooltip('Mais ações'));
+    expect(find.text('Modo foco'), findsNothing);
+    expect(find.text('Encontrei!'), findsOne);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ritmo: medindo…'), findsOne);
+    expect(find.text('Aparece depois de alguns +1 nesta sessão.'), findsOne);
+    // O +1 daqui grava na caçada, como o do cartão.
+    await tap(tester, plusOne());
+    expect((await hunt(h.id)).count, 11);
+    for (var i = 0; i < 3; i++) {
+      now = now.add(const Duration(seconds: 12));
+      await tap(tester, plusOne());
+    }
+    expect((await hunt(h.id)).count, 14);
+    // Três passos em 36 s: 300 por hora. O redesenho periódico pega o
+    // tempo que passou.
+    await tester.pump(const Duration(seconds: 15));
+    expect(find.text('300 encontros/h'), findsOne);
+    expect(find.text('nesta sessão · 0 min'), findsOne);
+    // 1/100 com 14 encontros: 0,14×. Até 1×, 2× e 3× nesse ritmo.
+    for (final m in [1, 2, 3]) {
+      expect(find.byKey(ValueKey('hunt-pace-mark-$m')), findsOne);
+    }
+    expect(find.text('até 1×'), findsOne);
+    expect(find.text('18 min'), findsOne);
+
+    await close(tester);
+    expect(find.byKey(ValueKey('hunt-card-${h.id}')), findsOne);
+  });
+
+  testWidgets('tocar no nome abre; tela acesa com o selo, devolvida ao sair', (
+    tester,
+  ) async {
+    final wakelock = _Wakelock();
+    wakelockPlusPlatformInstance = wakelock;
+    await add(
+      ShinyHunt(id: 0, form: 1, save: saveId, method: 'random', count: 10),
+    );
+    await pump(tester, size: expandedSize);
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const ValueKey('hunt-open-focus')));
+
+    expect(find.byType(HuntFocusPage), findsOne);
+    expect(find.text('Tela acesa'), findsOne);
+    expect(wakelock.on, isTrue);
+    // O cartão do modo foco não abre outro modo foco.
+    expect(
+      find.descendant(
+        of: find.byType(HuntFocusPage),
+        matching: find.byKey(const ValueKey('hunt-open-focus')),
+      ),
+      findsNothing,
+    );
+    await close(tester);
+    expect(wakelock.on, isFalse);
+  });
+
+  testWidgets('pausar pelo menu fecha o modo foco', (tester) async {
+    final h = await add(
+      ShinyHunt(id: 0, form: 1, save: saveId, method: 'random', count: 10),
+    );
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const ValueKey('hunt-open-focus')));
+    await tap(tester, find.byTooltip('Mais ações'));
+    await tap(tester, find.text('Pausar'));
+
+    expect((await hunt(h.id)).paused, isTrue);
+    expect(find.byType(HuntFocusPage), findsNothing);
+  });
+
+  testWidgets('cronômetro: sem ritmo; sem regra: só o ritmo; sem chance: —', (
+    tester,
+  ) async {
+    await add(const ShinyHunt(id: 0, form: 1, unit: 'hours'));
+    final sr = await add(
+      ShinyHunt(id: 0, form: 2, save: saveId, method: 'sr', unit: 'resets'),
+    );
+    final never = await add(
+      ShinyHunt(id: 0, form: 3, save: saveId, method: 'never'),
+    );
+    await pump(tester, locale: english);
+    await tester.pumpAndSettle();
+
+    Future<void> open(int index) async {
+      await tap(
+        tester,
+        find.byKey(const ValueKey('hunt-open-focus')).at(index),
+      );
+      expect(find.byType(HuntFocusPage), findsOne);
+    }
+
+    // A ordem da lista: a do cronômetro primeiro.
+    final ids = [
+      for (final e in tester.widgetList<Card>(find.byType(Card)))
+        (e.key! as ValueKey<String>).value,
+    ];
+    await open(
+      ids.indexOf('hunt-card-${(await backend.fetchShinyHunts()).first.id}'),
+    );
+    expect(find.byKey(const ValueKey('hunt-pace-measuring')), findsNothing);
+    expect(find.byKey(const ValueKey('hunt-pace')), findsNothing);
+    await tap(tester, find.byTooltip('Leave focus mode'));
+
+    Future<void> paced(int huntId) async {
+      await open(ids.indexOf('hunt-card-$huntId'));
+      expect(find.text('Pace: measuring…'), findsOne);
+      for (var i = 0; i < 4; i++) {
+        now = now.add(const Duration(seconds: 10));
+        await tap(tester, plusOne());
+      }
+    }
+
+    await paced(sr.id);
+    expect(find.text('360 resets/h'), findsOne);
+    expect(find.text('this session · 0 min'), findsOne);
+    expect(find.byKey(const ValueKey('hunt-pace-mark-1')), findsNothing);
+    await tap(tester, find.byTooltip('Leave focus mode'));
+
+    await paced(never.id);
+    expect(find.text('until 1×'), findsOne);
+    expect(find.text('—'), findsNWidgets(3));
+    await tap(tester, find.byTooltip('Leave focus mode'));
+  });
+}

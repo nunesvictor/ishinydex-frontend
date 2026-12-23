@@ -1,0 +1,266 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:ishinydex/core/l10n/l10n.dart';
+import 'package:ishinydex/core/platform/screen_awake.dart';
+import 'package:ishinydex/features/shiny_hunts/domain/hunt_pace.dart';
+import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
+import 'package:ishinydex/features/shiny_hunts/presentation/hunt_card.dart';
+import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
+import 'package:ishinydex/features/specimens/presentation/specimen_labels.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Abre o modo foco da caçada [hunt] (#465).
+Future<void> openHuntFocus(BuildContext context, ShinyHunt hunt) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => HuntFocusPage(huntId: hunt.id),
+      ),
+    );
+
+/// O modo foco (#465): só a caçada, no cartão de sempre com mais espaço,
+/// a tela acesa enquanto ele está aberto e o ritmo da sessão.
+///
+/// A caçada vem da lista: o +1 daqui é o mesmo do cartão. Quando ela sai
+/// das ativas ("Encontrei!", Pausar, excluída), a tela fecha, mas só ao
+/// voltar a ser a de cima: o "Encontrei!" ainda abre o cadastro e o card
+/// para compartilhar por cima dela.
+class HuntFocusPage extends ConsumerStatefulWidget {
+  const HuntFocusPage({required this.huntId, super.key});
+
+  final int huntId;
+
+  @override
+  ConsumerState<HuntFocusPage> createState() => _HuntFocusPageState();
+}
+
+class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
+  final _pace = HuntPace();
+  bool _screenOn = false;
+
+  /// Redesenha o ritmo: parado, ele cai com o tempo.
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_keepOn());
+    _tick = Timer.periodic(const Duration(seconds: 15), (_) => setState(() {}));
+  }
+
+  Future<void> _keepOn() async {
+    final on = await keepScreenOn();
+    if (mounted) setState(() => _screenOn = on);
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    unawaited(releaseScreen());
+    super.dispose();
+  }
+
+  /// Fecha a tela quando ela for a de cima.
+  void _closeWhenCurrent() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        Navigator.of(context).pop();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Depender da rota redesenha a tela quando ela volta a ser a de cima.
+    ModalRoute.of(context);
+    final hunts = ref.watch(shinyHuntsProvider);
+    final all = hunts.value ?? const <ShinyHunt>[];
+    final hunt = all.where((h) => h.id == widget.huntId).firstOrNull;
+    // Ainda carregando, a caçada não sumiu.
+    if (hunts.hasValue && (hunt == null || hunt.paused)) _closeWhenCurrent();
+    final now = ref.read(shinyHuntActionsProvider).now();
+    if (hunt != null) _pace.observe(hunt.count, now);
+    final odds = hunt == null ? null : ref.watch(huntOddsProvider)(hunt);
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: context.l10n.huntFocusClose,
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.close),
+        ),
+        title: _screenOn
+            ? DecoratedBox(
+                key: const ValueKey('focus-screen-on'),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    context.l10n.huntFocusScreenOn,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+              )
+            : null,
+      ),
+      body: hunt == null
+          ? const SizedBox.shrink()
+          : SafeArea(
+              top: false,
+              // O cartão ocupa a tela toda, com os botões no pé, perto do
+              // polegar; numa tela baixa (deitado), ela rola.
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: 560,
+                        minHeight: constraints.maxHeight - 16,
+                      ),
+                      child: IntrinsicHeight(
+                        child: HuntCard(
+                          hunt: hunt,
+                          focus: true,
+                          locked: all.any((h) => h.running && h.id != hunt.id),
+                          below: hunt.timed
+                              ? null
+                              : HuntPacePanel(
+                                  hunt: hunt,
+                                  odds: odds,
+                                  perHour: _pace.perHour(now),
+                                  elapsed: _pace.elapsed(now),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// O ritmo da sessão (#465): encontros por hora (na unidade da caçada) e
+/// o tempo até as três próximas marcas inteiras das odds, nesse ritmo.
+/// Antes de alguns +1, "medindo…".
+class HuntPacePanel extends StatelessWidget {
+  const HuntPacePanel({
+    required this.hunt,
+    required this.odds,
+    required this.perHour,
+    required this.elapsed,
+    super.key,
+  });
+
+  final ShinyHunt hunt;
+  final HuntOdds? odds;
+  final double? perHour;
+  final Duration? elapsed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = context.l10n;
+    final perHour = this.perHour;
+    if (perHour == null) {
+      return Column(
+        key: const ValueKey('hunt-pace-measuring'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 2,
+        children: [
+          Text(l10n.paceMeasuring, style: theme.textTheme.titleSmall),
+          Text(l10n.paceMeasuringHint, style: theme.textTheme.bodySmall),
+        ],
+      );
+    }
+    final marks = switch (odds) {
+      (:final rule, :final hasCharm) => nextOddsMarks(
+        hunt,
+        rule,
+        hasCharm: hasCharm,
+      ),
+      null => const <OddsMark>[],
+    };
+    final number = NumberFormat.decimalPattern(l10n.localeName);
+    return Column(
+      key: const ValueKey('hunt-pace'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            Text(
+              l10n.pacePerHour(
+                number.format(perHour.round()),
+                l10n.huntUnit(hunt.unit),
+              ),
+              style: theme.textTheme.titleMedium,
+            ),
+            Text(
+              l10n.paceSession(timerLabel(elapsed ?? Duration.zero)),
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
+        if (marks.isNotEmpty)
+          Row(
+            spacing: 8,
+            children: [
+              for (final mark in marks)
+                Expanded(
+                  child: DecoratedBox(
+                    key: ValueKey('hunt-pace-mark-${mark.multiple}'),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 4,
+                      ),
+                      child: Column(
+                        spacing: 2,
+                        children: [
+                          Text(
+                            l10n.paceUntil(mark.multiple),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(switch (mark.steps) {
+                              final steps? => timerLabel(
+                                Duration(
+                                  minutes: (steps / perHour * 60).ceil(),
+                                ),
+                              ),
+                              null => l10n.paceUnreachable,
+                            }, style: theme.textTheme.titleSmall),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+}

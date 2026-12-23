@@ -235,6 +235,7 @@ caminho pela plataforma (`kIsWeb`):
 | Links externos | aba nova | navegador do sistema, pelo `url_launcher` (#429) |
 | Compartilhar o card | Web Share | folha do iOS, pelo `share_plus` (#428); no iPad, com a origem do balão |
 | Login do Dropbox | volta para a página | colar o código (#420) |
+| Tela acesa no modo foco | Screen Wake Lock API (ou um vídeo mudo, onde ela não existe), pelo `wakelock_plus` (#465); o selo "Tela acesa" só aparece se o navegador atendeu | `wakelock_plus` (#465) |
 
 **Catálogo embarcado (#440).** O build do `.ipa` (no repositório
 `ishinydex`) copia para `assets/catalog/` o `catalog.json` e o arquivo dos
