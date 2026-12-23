@@ -363,4 +363,27 @@ void main() {
     expect((await hunt(h.id)).running, isFalse);
     await close(tester);
   });
+
+  testWidgets('na unidade cadeia, o número são os encontros (#469)', (
+    tester,
+  ) async {
+    await add(
+      ShinyHunt(
+        id: 0,
+        form: 1,
+        save: saveId,
+        method: 'sos',
+        unit: 'chains',
+        count: 310,
+        chain: 261,
+        bestChain: 261,
+      ),
+    );
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const ValueKey('hunt-open-focus')));
+    expect(find.text('310'), findsOne);
+    expect(find.text('encontros · cadeia 261'), findsOne);
+    await close(tester);
+  });
 }
