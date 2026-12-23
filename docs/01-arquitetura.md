@@ -397,6 +397,23 @@ nenhuma, em Faltam. Começar uma caçada no Faltam e retomar uma pausada levam
 a Ativas. Na retomada, o `resumedHuntProvider` põe o cartão no topo, com um
 contorno que some em 2 s.
 
+**Modo foco** (#465, `hunt_focus_page.dart`): a caçada sozinha na tela, no
+mesmo `HuntCard` com `focus: true` (sprite, nome e +1 maiores, os botões no pé,
+perto do polegar). Abre pelo item "Modo foco" do menu ••• do cartão ou tocando
+no nome e no jogo. Enquanto ela está aberta, a tela fica acesa
+(`core/platform/screen_awake.dart`, sobre o `wakelock_plus`), com o selo
+"Tela acesa" no topo quando o aparelho atendeu. A caçada vem da lista: quando
+ela sai das ativas (Encontrei!, Pausar), a tela fecha ao voltar a ser a de
+cima, para o cadastro e o card do "Encontrei!" abrirem por cima dela.
+
+O painel de ritmo (`HuntPacePanel`, `domain/hunt_pace.dart`) mede os encontros
+por hora só na sessão, em memória: o relógio começa no primeiro +1 depois de
+abrir, e a contagem abaixo do começo ou um salto grande (a contagem digitada)
+o fazem esperar o próximo +1. Com o ritmo, mostra o tempo até as três próximas
+marcas inteiras das odds (`nextOddsMarks`): cada encontro soma −ln(1 − p) no
+múltiplo, com a cadeia e o Search Level andando como no +1. No cronômetro, não
+há ritmo.
+
 A aba **Concluídas** (#297, `completed_hunts.dart`) é o histórico das
 caçadas: os espécimes com registro de caçada (`SpecimenQuery.huntsOnly`),
 dos capturados mais recentes aos mais antigos, com os sem data no fim. Ela

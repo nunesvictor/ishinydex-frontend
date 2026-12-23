@@ -12,6 +12,7 @@ import 'package:ishinydex/core/widgets/shiny_charm_icon.dart';
 import 'package:ishinydex/features/personal_dex/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/shiny_odds.dart';
+import 'package:ishinydex/features/shiny_hunts/presentation/hunt_focus_page.dart';
 import 'package:ishinydex/features/shiny_hunts/presentation/shiny_compare.dart';
 import 'package:ishinydex/features/shiny_hunts/presentation/start_hunt_sheet.dart';
 import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
@@ -132,11 +133,23 @@ class _CurrentFormDialogState extends State<_CurrentFormDialog> {
 /// contagem com +1 grande (mobile first), −1 e tocar no número para
 /// digitar; em horas, o cronômetro. Pausada: Retomar ou Excluir. [locked]:
 /// outro cronômetro roda, e os controles ficam desabilitados.
+///
+/// Tocar no nome ou no jogo abre o modo foco (#465), como o item do menu.
+/// No modo foco ([focus]), o cartão ocupa a tela: sprite, nome e +1
+/// maiores, sem o item do menu, e [below] logo abaixo das odds (o ritmo).
 class HuntCard extends ConsumerStatefulWidget {
-  const HuntCard({required this.hunt, this.locked = false, super.key});
+  const HuntCard({
+    required this.hunt,
+    this.locked = false,
+    this.focus = false,
+    this.below,
+    super.key,
+  });
 
   final ShinyHunt hunt;
   final bool locked;
+  final bool focus;
+  final Widget? below;
 
   @override
   ConsumerState<HuntCard> createState() => _HuntCardState();
@@ -336,36 +349,74 @@ class _HuntCardState extends ConsumerState<HuntCard> {
   /// iPhone abre o teclado numérico, o que não fazia no diálogo.
   Widget _countField(ThemeData theme, String countText, bool enabled) {
     final editing = _countFocus.hasFocus;
-    if (!editing && _count.text != countText) {
-      _count.value = TextEditingValue(text: countText);
-    }
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): _cancelCount,
-      },
-      child: TextField(
-        key: const ValueKey('hunt-count'),
-        controller: _count,
-        focusNode: _countFocus,
-        enabled: enabled,
-        textAlign: TextAlign.center,
-        style: theme.textTheme.titleLarge?.copyWith(
-          color: enabled ? theme.colorScheme.primary : null,
+    if (!editing && _count.text.isNotEmpty) _count.clear();
+    final style = theme.textTheme.titleLarge?.copyWith(
+      color: enabled ? theme.colorScheme.primary : null,
+    );
+    // Em repouso, o campo fica vazio e o número aparece por cima, num texto
+    // que diminui até caber ("12.345 encontros" ao lado do +1), em vez de
+    // cortar; o toque passa por ele e cai no campo.
+    return Stack(
+      children: [
+        CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): _cancelCount,
+          },
+          child: _countInput(style, enabled: enabled, editing: editing),
         ),
-        keyboardType: TextInputType.number,
-        textInputAction: TextInputAction.done,
-        inputFormatters: editing
-            ? [FilteringTextInputFormatter.digitsOnly]
-            : const [],
-        onTapOutside: (_) => _countFocus.unfocus(),
-        decoration: InputDecoration(
-          isDense: true,
-          border: editing ? const UnderlineInputBorder() : InputBorder.none,
-          suffixText: editing ? context.l10n.huntUnit(widget.hunt.unit) : null,
-        ),
+        if (!editing)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(countText, style: style),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// O campo da contagem (#281).
+  Widget _countInput(
+    TextStyle? style, {
+    required bool enabled,
+    required bool editing,
+  }) {
+    return TextField(
+      key: const ValueKey('hunt-count'),
+      controller: _count,
+      focusNode: _countFocus,
+      enabled: enabled,
+      textAlign: TextAlign.center,
+      style: style,
+      keyboardType: TextInputType.number,
+      textInputAction: TextInputAction.done,
+      inputFormatters: editing
+          ? [FilteringTextInputFormatter.digitsOnly]
+          : const [],
+      onTapOutside: (_) => _countFocus.unfocus(),
+      decoration: InputDecoration(
+        isDense: true,
+        border: editing ? const UnderlineInputBorder() : InputBorder.none,
+        suffixText: editing ? context.l10n.huntUnit(widget.hunt.unit) : null,
       ),
     );
   }
+
+  /// O nome e o jogo abrem o modo foco (#465); no próprio modo foco e na
+  /// caçada pausada, não.
+  Widget _openingFocus(ShinyHunt hunt, {required Widget child}) =>
+      widget.focus || hunt.paused
+      ? child
+      : InkWell(
+          key: const ValueKey('hunt-open-focus'),
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => unawaited(openHuntFocus(context, hunt)),
+          child: child,
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -405,91 +456,100 @@ class _HuntCardState extends ConsumerState<HuntCard> {
               spacing: 12,
               children: [
                 // Tocar compara o shiny com o normal (#381).
-                ShinyCompareButton(form: hunt.formRef),
+                ShinyCompareButton(
+                  form: hunt.formRef,
+                  size: widget.focus ? 72 : 48,
+                ),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
-                    children: [
-                      Row(
-                        spacing: 6,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              hunt.formRef?.displayName ?? '',
-                              style: theme.textTheme.titleMedium,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const ShinyIcon(size: 14),
-                        ],
-                      ),
-                      // Caçada de uma pré-evolução (#315): o objetivo.
-                      if (hunt.goalRef case final goal?)
+                  child: _openingFocus(
+                    hunt,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
                         Row(
-                          spacing: 2,
+                          spacing: 6,
                           children: [
-                            Icon(
-                              Icons.subdirectory_arrow_right,
-                              size: 16,
-                              color: theme.colorScheme.primary,
-                            ),
                             Flexible(
                               child: Text(
-                                context.l10n.huntGoal(goal.displayName),
-                                key: const ValueKey('hunt-goal'),
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: theme.colorScheme.primary,
-                                ),
+                                hunt.formRef?.displayName ?? '',
+                                style: widget.focus
+                                    ? theme.textTheme.titleLarge
+                                    : theme.textTheme.titleMedium,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
+                            const ShinyIcon(size: 14),
                           ],
                         ),
-                      Row(
-                        spacing: 6,
-                        children: [
-                          if (save?.trainer.version case final v?)
-                            GameIcon(v, size: 18),
-                          Flexible(
-                            child: Text(
-                              [
-                                ?save?.game,
-                                if (method != null)
-                                  context.catalogText(
-                                    method.label,
-                                    method.labels,
+                        // Caçada de uma pré-evolução (#315): o objetivo.
+                        if (hunt.goalRef case final goal?)
+                          Row(
+                            spacing: 2,
+                            children: [
+                              Icon(
+                                Icons.subdirectory_arrow_right,
+                                size: 16,
+                                color: theme.colorScheme.primary,
+                              ),
+                              Flexible(
+                                child: Text(
+                                  context.l10n.huntGoal(goal.displayName),
+                                  key: const ValueKey('hunt-goal'),
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: theme.colorScheme.primary,
                                   ),
-                              ].join(' · '),
-                              style: theme.textTheme.bodySmall,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                                ),
+                              ),
+                            ],
                           ),
-                          if (save?.hasShinyCharm ?? false)
-                            const ShinyCharmIcon(size: 16),
-                          // O corte do HOME (#222): a caçada segue igual.
-                          if (ref.watch(homeCutoffProvider)(
-                                save?.trainer.version,
-                              )
-                              case final cutoff?)
-                            HomeTag(cutoff),
-                        ],
-                      ),
-                      Text(
-                        hunt.paused && hunt.pausedAt != null
-                            ? context.l10n.huntPausedOn(
-                                since,
-                                format(hunt.pausedAt!),
-                              )
-                            : since,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
+                        Row(
+                          spacing: 6,
+                          children: [
+                            if (save?.trainer.version case final v?)
+                              GameIcon(v, size: 18),
+                            Flexible(
+                              child: Text(
+                                [
+                                  ?save?.game,
+                                  if (method != null)
+                                    context.catalogText(
+                                      method.label,
+                                      method.labels,
+                                    ),
+                                ].join(' · '),
+                                style: theme.textTheme.bodySmall,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (save?.hasShinyCharm ?? false)
+                              const ShinyCharmIcon(size: 16),
+                            // O corte do HOME (#222): a caçada segue igual.
+                            if (ref.watch(homeCutoffProvider)(
+                                  save?.trainer.version,
+                                )
+                                case final cutoff?)
+                              HomeTag(cutoff),
+                          ],
+                        ),
+                        Text(
+                          hunt.paused && hunt.pausedAt != null
+                              ? context.l10n.huntPausedOn(
+                                  since,
+                                  format(hunt.pausedAt!),
+                                )
+                              : since,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 if (!hunt.paused)
                   PopupMenuButton<String>(
                     tooltip: context.l10n.moreActions,
                     onSelected: (action) => switch (action) {
+                      'focus' => unawaited(openHuntFocus(context, hunt)),
                       'found' => unawaited(finishHunt(context, hunt)),
                       'edit' => unawaited(
                         showHuntSheet(context, editing: hunt),
@@ -497,6 +557,14 @@ class _HuntCardState extends ConsumerState<HuntCard> {
                       _ => _run(() => _actions.pause(hunt)),
                     },
                     itemBuilder: (_) => [
+                      if (!widget.focus)
+                        PopupMenuItem(
+                          value: 'focus',
+                          child: ListTile(
+                            leading: const Icon(Icons.fullscreen),
+                            title: Text(context.l10n.huntFocusMode),
+                          ),
+                        ),
                       PopupMenuItem(
                         value: 'found',
                         child: ListTile(
@@ -531,6 +599,7 @@ class _HuntCardState extends ConsumerState<HuntCard> {
                     ? () => _run(() => _actions.breakChain(hunt))
                     : null,
               ),
+            ?widget.below,
             // As ações no pé do cartão: lado a lado, os cards da fileira têm
             // a altura do mais alto, e as ações ficam alinhadas (#397).
             Expanded(
@@ -651,7 +720,7 @@ class _HuntCardState extends ConsumerState<HuntCard> {
                             child: _countField(theme, countText, enabled),
                           ),
                           SizedBox(
-                            width: 112,
+                            width: widget.focus ? 140 : 112,
                             height: 64,
                             child: _repeating(
                               1,
