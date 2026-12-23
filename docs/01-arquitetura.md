@@ -398,8 +398,17 @@ a Ativas. Na retomada, o `resumedHuntProvider` põe o cartão no topo, com um
 contorno que some em 2 s.
 
 **Modo foco** (#465, `hunt_focus_page.dart`): a caçada sozinha na tela, no
-mesmo `HuntCard` com `focus: true` (sprite, nome e +1 maiores, os botões no pé,
-perto do polegar). Abre pelo item "Modo foco" do menu ••• do cartão ou tocando
+mesmo `HuntCard` com `focus: true`, aberta pelo navegador de cima (cobre a
+barra de navegação). Desde a #467, depois do teste no iPhone, o pé dele é
+outro:
+- o número grande no centro, com a unidade e a cadeia embaixo;
+- o +1 largo (96 de altura) ao lado do −1;
+- o sinal do toque: o número cresce 8% e volta, e o "+1" sobe e some;
+- o tique curto do sistema (`HapticFeedback.selectionClick`; no navegador,
+  nada) a cada +1 e −1;
+- no cronômetro, o tempo grande e Iniciar/Parar largo.
+
+O painel das odds fica compacto (o "Quebrou" na linha da chance). Abre pelo item "Modo foco" do menu ••• do cartão ou tocando
 no nome e no jogo. Enquanto ela está aberta, a tela fica acesa
 (`core/platform/screen_awake.dart`, sobre o `wakelock_plus`), com o selo
 "Tela acesa" no topo quando o aparelho atendeu. A caçada vem da lista: quando
