@@ -347,12 +347,25 @@ class _HuntCardState extends ConsumerState<HuntCard> {
   /// encontros"); tocado, vira o campo, com o número cru selecionado e a
   /// unidade no fim. O toque cai no próprio campo, e por isso o Safari do
   /// iPhone abre o teclado numérico, o que não fazia no diálogo.
-  Widget _countField(ThemeData theme, String countText, bool enabled) {
+  ///
+  /// No modo foco ([big], #467), o número vai grande no centro e, a cada
+  /// mudança, cresce um pouco e volta, com o "+1" subindo ao lado.
+  Widget _countField(
+    ThemeData theme,
+    String countText,
+    bool enabled, {
+    bool big = false,
+  }) {
     final editing = _countFocus.hasFocus;
     if (!editing && _count.text.isNotEmpty) _count.clear();
-    final style = theme.textTheme.titleLarge?.copyWith(
-      color: enabled ? theme.colorScheme.primary : null,
-    );
+    final style =
+        (big
+                ? theme.textTheme.displayLarge?.copyWith(
+                    fontSize: 96,
+                    height: 1.1,
+                  )
+                : theme.textTheme.titleLarge)
+            ?.copyWith(color: enabled ? theme.colorScheme.primary : null);
     // Em repouso, o campo fica vazio e o número aparece por cima, num texto
     // que diminui até caber ("12.345 encontros" ao lado do +1), em vez de
     // cortar; o toque passa por ele e cai no campo.
@@ -370,7 +383,9 @@ class _HuntCardState extends ConsumerState<HuntCard> {
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(countText, style: style),
+                  child: big
+                      ? _bumped(Text(countText, style: style))
+                      : Text(countText, style: style),
                 ),
               ),
             ),
@@ -403,6 +418,217 @@ class _HuntCardState extends ConsumerState<HuntCard> {
         border: editing ? const UnderlineInputBorder() : InputBorder.none,
         suffixText: editing ? context.l10n.huntUnit(widget.hunt.unit) : null,
       ),
+    );
+  }
+
+  /// O último número mostrado no modo foco e o quanto ele andou na última
+  /// mudança: o sinal do toque (#467).
+  int? _shown;
+  int _delta = 0;
+
+  /// Anota a mudança do número do modo foco.
+  void _track(int value) {
+    if (_shown != null && value != _shown) _delta = value - _shown!;
+    _shown = value;
+  }
+
+  /// O número cresce 8% e volta a cada mudança; o "+1" (ou "−1") sobe ao
+  /// lado e some. Cada valor novo recomeça a animação (a chave muda).
+  Widget _bumped(Widget number) {
+    final theme = Theme.of(context);
+    final changed = _delta != 0;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        TweenAnimationBuilder<double>(
+          key: ValueKey('bump-$_shown'),
+          tween: Tween(begin: changed ? 1.08 : 1, end: 1),
+          duration: const Duration(milliseconds: 180),
+          builder: (_, scale, child) =>
+              Transform.scale(scale: scale, child: child),
+          child: number,
+        ),
+        if (changed)
+          Positioned(
+            right: -36,
+            top: 0,
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey('ghost-$_shown'),
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 600),
+              builder: (_, t, child) => Opacity(
+                opacity: 1 - t,
+                child: Transform.translate(
+                  offset: Offset(0, -24 * t),
+                  child: child,
+                ),
+              ),
+              child: Text(
+                _delta > 0 ? '+$_delta' : '−${-_delta}',
+                key: const ValueKey('hunt-count-ghost'),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// +1 ou −1 tocado no modo foco: o tique curto do sistema (no iPhone; no
+  /// navegador, nada) e a contagem.
+  void _tap(int step) {
+    unawaited(HapticFeedback.selectionClick());
+    _run(() => _add(step));
+  }
+
+  /// O pé do modo foco (#467): o número (ou o tempo) grande no centro, com
+  /// a unidade e a cadeia embaixo, e os botões largos perto do polegar.
+  Widget _focusControls(
+    ThemeData theme,
+    ShinyHunt hunt, {
+    required bool enabled,
+    required bool chain,
+    required String timeText,
+  }) {
+    final l10n = context.l10n;
+    if (hunt.timed) {
+      return Column(
+        spacing: 16,
+        children: [
+          Expanded(
+            child: Center(
+              child: InkWell(
+                key: const ValueKey('hunt-time'),
+                borderRadius: BorderRadius.circular(16),
+                onTap: enabled && !hunt.running ? _typeTime : null,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 12,
+                  children: [
+                    if (hunt.running)
+                      Container(
+                        key: const ValueKey('hunt-recording'),
+                        width: 14,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.error,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          timeText,
+                          key: const ValueKey('hunt-timer'),
+                          style: theme.textTheme.displayMedium,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: double.infinity,
+            height: 96,
+            child: hunt.running
+                ? FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: theme.colorScheme.errorContainer,
+                      foregroundColor: theme.colorScheme.onErrorContainer,
+                      textStyle: theme.textTheme.headlineSmall,
+                    ),
+                    onPressed: () => _run(() => _actions.toggleTimer(hunt)),
+                    icon: const Icon(Icons.stop, size: 32),
+                    label: Text(l10n.timerStop),
+                  )
+                : FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      textStyle: theme.textTheme.headlineSmall,
+                    ),
+                    onPressed: enabled
+                        ? () => _run(() => _actions.toggleTimer(hunt))
+                        : null,
+                    icon: const Icon(Icons.play_arrow, size: 32),
+                    label: Text(l10n.timerStart),
+                  ),
+          ),
+        ],
+      );
+    }
+    final value = hunt.count + _pending;
+    _track(value);
+    return Column(
+      spacing: 16,
+      children: [
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _countField(
+                theme,
+                l10n.huntCount(value, null),
+                enabled,
+                big: true,
+              ),
+              Text(
+                [
+                  l10n.huntUnit(hunt.unit),
+                  if (chain) l10n.oddsChain(hunt.chain),
+                ].join(' · '),
+                key: const ValueKey('hunt-count-unit'),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Row(
+          spacing: 14,
+          children: [
+            _repeating(
+              -1,
+              enabled: enabled,
+              child: Tooltip(
+                message: l10n.huntMinusOne,
+                triggerMode: TooltipTriggerMode.manual,
+                child: SizedBox.square(
+                  dimension: 64,
+                  child: IconButton.outlined(
+                    onPressed: enabled ? () => _tap(-1) : null,
+                    icon: const Icon(Icons.remove, size: 28),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: SizedBox(
+                height: 96,
+                child: _repeating(
+                  1,
+                  enabled: enabled,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                      textStyle: theme.textTheme.headlineMedium,
+                    ),
+                    onPressed: enabled ? () => _tap(1) : null,
+                    icon: const Icon(Icons.add, size: 32),
+                    label: const Text('1'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -444,8 +670,12 @@ class _HuntCardState extends ConsumerState<HuntCard> {
               '${context.l10n.huntUnit(hunt.unit)}';
     final enabled = !widget.locked;
     final odds = ref.watch(huntOddsProvider)(hunt);
+    // No modo foco, sem a moldura do cartão: a tela inteira é dele.
     return Card.outlined(
       key: ValueKey('hunt-card-${hunt.id}'),
+      margin: widget.focus ? EdgeInsets.zero : null,
+      color: widget.focus ? Colors.transparent : null,
+      shape: widget.focus ? const RoundedRectangleBorder() : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
         child: Column(
@@ -458,7 +688,7 @@ class _HuntCardState extends ConsumerState<HuntCard> {
                 // Tocar compara o shiny com o normal (#381).
                 ShinyCompareButton(
                   form: hunt.formRef,
-                  size: widget.focus ? 72 : 48,
+                  size: widget.focus ? 56 : 48,
                 ),
                 Expanded(
                   child: _openingFocus(
@@ -595,149 +825,163 @@ class _HuntCardState extends ConsumerState<HuntCard> {
                 hunt: hunt,
                 odds: odds,
                 save: save,
+                compact: widget.focus,
                 onBreak: enabled && hunt.chain > 0
                     ? () => _run(() => _actions.breakChain(hunt))
                     : null,
               ),
             ?widget.below,
-            // As ações no pé do cartão: lado a lado, os cards da fileira têm
-            // a altura do mais alto, e as ações ficam alinhadas (#397).
-            Expanded(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: hunt.paused
-                    ? Row(
-                        spacing: 8,
-                        children: [
-                          Expanded(child: Text(countText)),
-                          TextButton.icon(
-                            style: TextButton.styleFrom(
-                              foregroundColor: theme.colorScheme.error,
-                            ),
-                            onPressed: _delete,
-                            icon: const Icon(Icons.delete),
-                            label: Text(context.l10n.huntDeleteAction),
-                          ),
-                          FilledButton.tonalIcon(
-                            onPressed: () => _run(() => _actions.resume(hunt)),
-                            icon: const Icon(Icons.play_arrow),
-                            label: Text(context.l10n.huntResume),
-                          ),
-                        ],
-                      )
-                    : hunt.timed
-                    ? Row(
-                        spacing: 8,
-                        children: [
-                          Expanded(
-                            // Tocar no tempo corrige o acumulado; com o relógio
-                            // rodando, não (ele andaria enquanto você digita).
-                            child: InkWell(
-                              key: const ValueKey('hunt-time'),
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: enabled && !hunt.running
-                                  ? _typeTime
-                                  : null,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                spacing: 8,
-                                children: [
-                                  // O ponto vermelho: o relógio está contando.
-                                  if (hunt.running)
-                                    Container(
-                                      key: const ValueKey('hunt-recording'),
-                                      width: 10,
-                                      height: 10,
-                                      decoration: BoxDecoration(
-                                        color: theme.colorScheme.error,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                  Flexible(
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        countText,
-                                        key: const ValueKey('hunt-timer'),
-                                        style: theme.textTheme.headlineMedium,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+            if (widget.focus && !hunt.paused)
+              Expanded(
+                child: _focusControls(
+                  theme,
+                  hunt,
+                  enabled: enabled,
+                  chain: odds?.rule.hasChain ?? false,
+                  timeText: countText,
+                ),
+              )
+            else
+              // As ações no pé do cartão: lado a lado, os cards da fileira
+              // têm a altura do mais alto, e as ações ficam alinhadas (#397).
+              Expanded(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: hunt.paused
+                      ? Row(
+                          spacing: 8,
+                          children: [
+                            Expanded(child: Text(countText)),
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                foregroundColor: theme.colorScheme.error,
                               ),
+                              onPressed: _delete,
+                              icon: const Icon(Icons.delete),
+                              label: Text(context.l10n.huntDeleteAction),
                             ),
-                          ),
-                          SizedBox(
-                            width: 112,
-                            height: 64,
-                            // Parar em vermelho-claro, como um "gravando"; no tonal
-                            // índigo, não parecia um botão de parar.
-                            child: hunt.running
-                                ? FilledButton.icon(
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor:
-                                          theme.colorScheme.errorContainer,
-                                      foregroundColor:
-                                          theme.colorScheme.onErrorContainer,
-                                    ),
-                                    onPressed: () =>
-                                        _run(() => _actions.toggleTimer(hunt)),
-                                    icon: const Icon(Icons.stop),
-                                    label: Text(context.l10n.timerStop),
-                                  )
-                                : FilledButton.icon(
-                                    onPressed: enabled
-                                        ? () => _run(
-                                            () => _actions.toggleTimer(hunt),
-                                          )
-                                        : null,
-                                    icon: const Icon(Icons.play_arrow),
-                                    label: Text(context.l10n.timerStart),
-                                  ),
-                          ),
-                        ],
-                      )
-                    : Row(
-                        spacing: 8,
-                        children: [
-                          _repeating(
-                            -1,
-                            enabled: enabled,
-                            // O tooltip abriria no segurar e tomaria o gesto: no
-                            // toque, só o mouse o mostra.
-                            child: Tooltip(
-                              message: context.l10n.huntMinusOne,
-                              triggerMode: TooltipTriggerMode.manual,
-                              child: IconButton.outlined(
-                                onPressed: enabled
-                                    ? () => _run(() => _add(-1))
+                            FilledButton.tonalIcon(
+                              onPressed: () =>
+                                  _run(() => _actions.resume(hunt)),
+                              icon: const Icon(Icons.play_arrow),
+                              label: Text(context.l10n.huntResume),
+                            ),
+                          ],
+                        )
+                      : hunt.timed
+                      ? Row(
+                          spacing: 8,
+                          children: [
+                            Expanded(
+                              // Tocar no tempo corrige o acumulado; com o relógio
+                              // rodando, não (ele andaria enquanto você digita).
+                              child: InkWell(
+                                key: const ValueKey('hunt-time'),
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: enabled && !hunt.running
+                                    ? _typeTime
                                     : null,
-                                icon: const Icon(Icons.remove),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  spacing: 8,
+                                  children: [
+                                    // O ponto vermelho: o relógio está contando.
+                                    if (hunt.running)
+                                      Container(
+                                        key: const ValueKey('hunt-recording'),
+                                        width: 10,
+                                        height: 10,
+                                        decoration: BoxDecoration(
+                                          color: theme.colorScheme.error,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          countText,
+                                          key: const ValueKey('hunt-timer'),
+                                          style: theme.textTheme.headlineMedium,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                          Expanded(
-                            child: _countField(theme, countText, enabled),
-                          ),
-                          SizedBox(
-                            width: widget.focus ? 140 : 112,
-                            height: 64,
-                            child: _repeating(
-                              1,
+                            SizedBox(
+                              width: 112,
+                              height: 64,
+                              // Parar em vermelho-claro, como um "gravando"; no tonal
+                              // índigo, não parecia um botão de parar.
+                              child: hunt.running
+                                  ? FilledButton.icon(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor:
+                                            theme.colorScheme.errorContainer,
+                                        foregroundColor:
+                                            theme.colorScheme.onErrorContainer,
+                                      ),
+                                      onPressed: () => _run(
+                                        () => _actions.toggleTimer(hunt),
+                                      ),
+                                      icon: const Icon(Icons.stop),
+                                      label: Text(context.l10n.timerStop),
+                                    )
+                                  : FilledButton.icon(
+                                      onPressed: enabled
+                                          ? () => _run(
+                                              () => _actions.toggleTimer(hunt),
+                                            )
+                                          : null,
+                                      icon: const Icon(Icons.play_arrow),
+                                      label: Text(context.l10n.timerStart),
+                                    ),
+                            ),
+                          ],
+                        )
+                      : Row(
+                          spacing: 8,
+                          children: [
+                            _repeating(
+                              -1,
                               enabled: enabled,
-                              child: FilledButton.icon(
-                                onPressed: enabled
-                                    ? () => _run(() => _add(1))
-                                    : null,
-                                icon: const Icon(Icons.add),
-                                label: const Text('1'),
+                              // O tooltip abriria no segurar e tomaria o gesto: no
+                              // toque, só o mouse o mostra.
+                              child: Tooltip(
+                                message: context.l10n.huntMinusOne,
+                                triggerMode: TooltipTriggerMode.manual,
+                                child: IconButton.outlined(
+                                  onPressed: enabled
+                                      ? () => _run(() => _add(-1))
+                                      : null,
+                                  icon: const Icon(Icons.remove),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+                            Expanded(
+                              child: _countField(theme, countText, enabled),
+                            ),
+                            SizedBox(
+                              width: 112,
+                              height: 64,
+                              child: _repeating(
+                                1,
+                                enabled: enabled,
+                                child: FilledButton.icon(
+                                  onPressed: enabled
+                                      ? () => _run(() => _add(1))
+                                      : null,
+                                  icon: const Icon(Icons.add),
+                                  label: const Text('1'),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -838,6 +1082,7 @@ class HuntOddsPanel extends StatelessWidget {
     required this.odds,
     this.save,
     this.onBreak,
+    this.compact = false,
     super.key,
   });
 
@@ -845,6 +1090,10 @@ class HuntOddsPanel extends StatelessWidget {
   final HuntOdds odds;
   final Save? save;
   final VoidCallback? onBreak;
+
+  /// No modo foco (#467): o "Quebrou" na linha da chance, sem a linha da
+  /// cadeia (o número grande já mostra a cadeia).
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -891,12 +1140,14 @@ class HuntOddsPanel extends StatelessWidget {
               ),
             ),
             if (why.isNotEmpty)
-              Flexible(
+              Expanded(
                 child: Text(why.join(' · '), style: theme.textTheme.bodySmall),
               ),
+            if (compact && rule.hasChain && !hunt.timed)
+              OutlinedButton(onPressed: onBreak, child: Text(l10n.chainBroke)),
           ],
         ),
-        if (rule.hasChain && !hunt.timed)
+        if (!compact && rule.hasChain && !hunt.timed)
           Row(
             spacing: 8,
             children: [

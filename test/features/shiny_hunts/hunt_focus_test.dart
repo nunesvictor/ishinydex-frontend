@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
 import 'package:ishinydex/features/catalog/domain/catalog.dart';
@@ -34,6 +35,7 @@ const _methods = [
     versions: {},
   ),
   ShinyMethod(id: 'sr', label: 'Soft reset', units: ['resets'], versions: {}),
+  ShinyMethod(id: 'sos', label: 'SOS', units: ['encounters'], versions: {}),
   ShinyMethod(id: 'never', label: 'Nunca', units: ['encounters'], versions: {}),
 ];
 
@@ -43,6 +45,13 @@ final _rules = {
     versions: {},
     kind: OddsKind.chance,
     odds: 100,
+  ),
+  'sos': const OddsRule(
+    method: 'sos',
+    versions: {},
+    kind: OddsKind.chance,
+    odds: 100,
+    steps: [ChainStep(0, odds: 100), ChainStep(10, odds: 50)],
   ),
   'never': const OddsRule(
     method: 'never',
@@ -151,8 +160,7 @@ void main() {
     for (final m in [1, 2, 3]) {
       expect(find.byKey(ValueKey('hunt-pace-mark-$m')), findsOne);
     }
-    expect(find.text('até 1×'), findsOne);
-    expect(find.text('18 min'), findsOne);
+    expect(find.text('até 1× 18 min', findRichText: true), findsOne);
 
     await close(tester);
     expect(find.byKey(ValueKey('hunt-card-${h.id}')), findsOne);
@@ -181,6 +189,18 @@ void main() {
       ),
       findsNothing,
     );
+    // O app vai para o fundo: o navegador solta a tela acesa. Na volta, a
+    // tela de foco pede de novo (#467).
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    wakelock.on = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(wakelock.on, isTrue);
+    expect(find.text('Tela acesa'), findsOne);
     await close(tester);
     expect(wakelock.on, isFalse);
   });
@@ -248,8 +268,99 @@ void main() {
     await tap(tester, find.byTooltip('Leave focus mode'));
 
     await paced(never.id);
-    expect(find.text('until 1×'), findsOne);
-    expect(find.text('—'), findsNWidgets(3));
+    expect(find.text('until 1× —', findRichText: true), findsOne);
+    expect(find.text('until 3× —', findRichText: true), findsOne);
     await tap(tester, find.byTooltip('Leave focus mode'));
+  });
+
+  testWidgets('número grande com o sinal do toque, tique e −1 (#467)', (
+    tester,
+  ) async {
+    final haptics = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') {
+          haptics.add(call.arguments);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final h = await add(
+      ShinyHunt(
+        id: 0,
+        form: 1,
+        save: saveId,
+        method: 'sos',
+        count: 1233,
+        chain: 12,
+        bestChain: 12,
+      ),
+    );
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const ValueKey('hunt-open-focus')));
+
+    // O número sozinho no centro; a unidade e a cadeia embaixo.
+    expect(find.text('1.233'), findsOne);
+    expect(find.text('encontros · cadeia 12'), findsOne);
+    // A cadeia fica no número: o painel não repete a linha dela.
+    expect(find.text('Cadeia atual '), findsNothing);
+    expect(find.text('Quebrou'), findsOne);
+    expect(find.byKey(const ValueKey('hunt-count-ghost')), findsNothing);
+
+    await tester.tap(plusOne());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('1.234'), findsOne);
+    expect(find.text('+1'), findsOne);
+    expect(haptics, ['HapticFeedbackType.selectionClick']);
+    await tester.pumpAndSettle();
+    expect((await hunt(h.id)).count, 1234);
+
+    await tap(tester, find.byTooltip('Menos um (segure para repetir)'));
+    expect(find.text('1.233'), findsOne);
+    expect(find.text('−1'), findsOne);
+    expect(haptics, hasLength(2));
+
+    // Tocar no número abre a digitação, como no cartão.
+    final count = find.byKey(const ValueKey('hunt-count'));
+    await tap(tester, count);
+    await tester.enterText(count, '2000');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect((await hunt(h.id)).count, 2000);
+    expect(find.text('2.000'), findsOne);
+    await close(tester);
+  });
+
+  testWidgets('cronômetro no modo foco: tempo grande e Iniciar/Parar', (
+    tester,
+  ) async {
+    final h = await add(
+      const ShinyHunt(id: 0, form: 1, unit: 'hours', accumulatedSeconds: 3600),
+    );
+    await pump(tester);
+    await tester.pumpAndSettle();
+    await tap(tester, find.byKey(const ValueKey('hunt-open-focus')));
+
+    expect(find.text('1 h 00 min'), findsOne);
+    // Parado, tocar no tempo corrige o acumulado.
+    await tap(tester, find.byKey(const ValueKey('hunt-time')));
+    expect(find.byType(AlertDialog), findsOne);
+    await tap(tester, find.text('Cancelar'));
+
+    await tap(tester, find.text('Iniciar'));
+    expect((await hunt(h.id)).running, isTrue);
+    expect(find.byKey(const ValueKey('hunt-recording')), findsOne);
+    await tap(tester, find.text('Parar'));
+    expect((await hunt(h.id)).running, isFalse);
+    await close(tester);
   });
 }

@@ -13,7 +13,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// Abre o modo foco da caçada [hunt] (#465).
 Future<void> openHuntFocus(BuildContext context, ShinyHunt hunt) =>
-    Navigator.of(context).push(
+    // Pelo navegador de cima: cobre o app inteiro, sem a barra de navegação.
+    Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
         builder: (_) => HuntFocusPage(huntId: hunt.id),
@@ -43,9 +44,15 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
   /// Redesenha o ritmo: parado, ele cai com o tempo.
   Timer? _tick;
 
+  /// Ao voltar para o app, pede a tela acesa de novo (#467): o navegador a
+  /// solta quando o app vai para o fundo, e o `wakelock_plus` (o NoSleep.js
+  /// por baixo) não a pede de volta sozinho.
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_keepOn()));
     unawaited(_keepOn());
     _tick = Timer.periodic(const Duration(seconds: 15), (_) => setState(() {}));
   }
@@ -58,6 +65,7 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
   @override
   void dispose() {
     _tick?.cancel();
+    _lifecycle.dispose();
     unawaited(releaseScreen());
     super.dispose();
   }
@@ -195,10 +203,12 @@ class HuntPacePanel extends StatelessWidget {
       null => const <OddsMark>[],
     };
     final number = NumberFormat.decimalPattern(l10n.localeName);
+    final small = theme.textTheme.bodySmall;
+    // Duas linhas (#467): o ritmo com o tempo da sessão, e as marcas.
     return Column(
       key: const ValueKey('hunt-pace'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
+      spacing: 4,
       children: [
         Wrap(
           alignment: WrapAlignment.spaceBetween,
@@ -210,53 +220,36 @@ class HuntPacePanel extends StatelessWidget {
                 number.format(perHour.round()),
                 l10n.huntUnit(hunt.unit),
               ),
-              style: theme.textTheme.titleMedium,
+              style: theme.textTheme.titleSmall,
             ),
             Text(
               l10n.paceSession(timerLabel(elapsed ?? Duration.zero)),
-              style: theme.textTheme.bodySmall,
+              style: small,
             ),
           ],
         ),
         if (marks.isNotEmpty)
-          Row(
-            spacing: 8,
+          Wrap(
+            spacing: 12,
             children: [
               for (final mark in marks)
-                Expanded(
-                  child: DecoratedBox(
-                    key: ValueKey('hunt-pace-mark-${mark.multiple}'),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 8,
-                        horizontal: 4,
-                      ),
-                      child: Column(
-                        spacing: 2,
-                        children: [
-                          Text(
-                            l10n.paceUntil(mark.multiple),
-                            style: theme.textTheme.bodySmall,
+                Text.rich(
+                  key: ValueKey('hunt-pace-mark-${mark.multiple}'),
+                  TextSpan(
+                    children: [
+                      TextSpan(text: '${l10n.paceUntil(mark.multiple)} '),
+                      TextSpan(
+                        text: switch (mark.steps) {
+                          final steps? => timerLabel(
+                            Duration(minutes: (steps / perHour * 60).ceil()),
                           ),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(switch (mark.steps) {
-                              final steps? => timerLabel(
-                                Duration(
-                                  minutes: (steps / perHour * 60).ceil(),
-                                ),
-                              ),
-                              null => l10n.paceUnreachable,
-                            }, style: theme.textTheme.titleSmall),
-                          ),
-                        ],
+                          null => l10n.paceUnreachable,
+                        },
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                    ),
+                    ],
                   ),
+                  style: small,
                 ),
             ],
           ),
