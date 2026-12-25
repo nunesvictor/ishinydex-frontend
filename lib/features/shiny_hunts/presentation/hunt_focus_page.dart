@@ -92,18 +92,17 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
     });
   }
 
-  /// O sprite fica com o que sobra da tela (#478): em pé, a altura menos
+  /// Em pé, o sprite fica com o que sobra da tela (#478): a altura menos
   /// o nome, o contador, os botões e as linhas do painel que existem (as
-  /// odds, o ritmo); deitado, a coluna da esquerda menos o painel. No
-  /// mínimo 96; no máximo, a largura da tela (deitado, 200).
+  /// odds, o ritmo). No mínimo 96; no máximo, a largura da tela. Deitado, o
+  /// cartão mede o sprite sozinho (sem rolagem, ele pode).
   static double _spriteSize(
     BoxConstraints constraints, {
-    required bool landscape,
     required int panelLines,
   }) {
     final panel = panelLines == 0 ? 0 : 20 + 40 * panelLines;
-    final room = constraints.maxHeight - (landscape ? 90 : 370) - panel;
-    final widest = landscape ? 200.0 : constraints.maxWidth - 32;
+    final room = constraints.maxHeight - 370 - panel;
+    final widest = constraints.maxWidth - 32;
     return room.clamp(96.0, widest.clamp(96.0, 420.0));
   }
 
@@ -229,39 +228,51 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
               // O cartão ocupa a tela toda, com os botões no pé, perto do
               // polegar; numa tela baixa (deitado), ela rola.
               child: LayoutBuilder(
-                builder: (context, constraints) => SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: landscape ? 900 : 560,
-                        minHeight: constraints.maxHeight - 16,
-                      ),
-                      child: IntrinsicHeight(
-                        child: HuntCard(
-                          hunt: hunt,
-                          focus: true,
-                          landscape: landscape,
-                          spriteSize: _spriteSize(
-                            constraints,
-                            landscape: landscape,
-                            panelLines:
-                                (odds == null ? 0 : 1) + (hunt.timed ? 0 : 1),
+                builder: (context, constraints) {
+                  final card = HuntCard(
+                    hunt: hunt,
+                    focus: true,
+                    landscape: landscape,
+                    spriteSize: _spriteSize(
+                      constraints,
+                      panelLines: (odds == null ? 0 : 1) + (hunt.timed ? 0 : 1),
+                    ),
+                    locked: all.any((h) => h.running && h.id != hunt.id),
+                    below: hunt.timed
+                        ? null
+                        : HuntPacePanel(
+                            hunt: hunt,
+                            odds: odds,
+                            perHour: _pace.perHour(now),
                           ),
-                          locked: all.any((h) => h.running && h.id != hunt.id),
-                          below: hunt.timed
-                              ? null
-                              : HuntPacePanel(
-                                  hunt: hunt,
-                                  odds: odds,
-                                  perHour: _pace.perHour(now),
-                                ),
+                  );
+                  // Deitado (#474), sem rolar: a tela toda é das duas
+                  // colunas, e o sprite fica com o que sobra.
+                  if (landscape) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 900),
+                          child: card,
                         ),
                       ),
+                    );
+                  }
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: 560,
+                          minHeight: constraints.maxHeight - 16,
+                        ),
+                        child: IntrinsicHeight(child: card),
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             ),
     );

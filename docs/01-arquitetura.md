@@ -423,7 +423,7 @@ durante a caçada:
 
 O menu ••• sai do cartão e vai para a barra (Encontrei!, Detalhes, Intervalo
 no +1, Editar, Pausar). Deitado num celular (largura maior que a altura, e
-altura abaixo de 600), são duas colunas: a caçada à esquerda (5/11 da largura, com o sprite de até 200) e o
+altura abaixo de 600), são duas colunas: a caçada à esquerda (6/11 da largura; o sprite fica com a altura que o painel deixa, e o pé do painel alinha com o dos botões) e o
 contador com os botões à direita, sem o selo "Tela acesa" (#474).
 
 **Intervalo no +1** (#473): uma escolha do aparelho, para todas as caçadas,
