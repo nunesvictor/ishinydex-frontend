@@ -92,6 +92,21 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
     });
   }
 
+  /// O sprite fica com o que sobra da tela (#478): em pé, a altura menos
+  /// o nome, o contador, os botões e as linhas do painel que existem (as
+  /// odds, o ritmo); deitado, a coluna da esquerda menos o painel. No
+  /// mínimo 96; no máximo, a largura da tela (deitado, 200).
+  static double _spriteSize(
+    BoxConstraints constraints, {
+    required bool landscape,
+    required int panelLines,
+  }) {
+    final panel = panelLines == 0 ? 0 : 20 + 40 * panelLines;
+    final room = constraints.maxHeight - (landscape ? 90 : 370) - panel;
+    final widest = landscape ? 200.0 : constraints.maxWidth - 32;
+    return room.clamp(96.0, widest.clamp(96.0, 420.0));
+  }
+
   /// O menu ••• do modo foco (#478): Encontrei!, os detalhes, o intervalo
   /// no +1 (#473), Editar e Pausar.
   Widget _menu(ShinyHunt hunt) {
@@ -228,7 +243,12 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
                           hunt: hunt,
                           focus: true,
                           landscape: landscape,
-                          roomy: constraints.maxHeight >= 640,
+                          spriteSize: _spriteSize(
+                            constraints,
+                            landscape: landscape,
+                            panelLines:
+                                (odds == null ? 0 : 1) + (hunt.timed ? 0 : 1),
+                          ),
                           locked: all.any((h) => h.running && h.id != hunt.id),
                           below: hunt.timed
                               ? null

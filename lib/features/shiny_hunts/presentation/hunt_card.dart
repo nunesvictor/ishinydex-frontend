@@ -144,7 +144,7 @@ class HuntCard extends ConsumerStatefulWidget {
     this.focus = false,
     this.below,
     this.landscape = false,
-    this.roomy = true,
+    this.spriteSize = 132,
     super.key,
   });
 
@@ -154,9 +154,11 @@ class HuntCard extends ConsumerStatefulWidget {
   final Widget? below;
 
   /// No modo foco (#474): o celular deitado (a caçada à esquerda, o
-  /// contador e os botões à direita) e uma tela alta (o sprite maior).
+  /// contador e os botões à direita).
   final bool landscape;
-  final bool roomy;
+
+  /// No modo foco (#478): o lado do sprite, com o espaço que sobra na tela.
+  final double spriteSize;
 
   @override
   ConsumerState<HuntCard> createState() => _HuntCardState();
@@ -744,8 +746,8 @@ class _HuntCardState extends ConsumerState<HuntCard>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
         children: [
-          SizedBox(
-            width: 300,
+          Expanded(
+            flex: 5,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
@@ -753,7 +755,7 @@ class _HuntCardState extends ConsumerState<HuntCard>
                 Row(
                   spacing: 12,
                   children: [
-                    _FocusSprite(form: hunt.formRef, size: 88),
+                    _FocusSprite(form: hunt.formRef, size: widget.spriteSize),
                     Expanded(child: _focusName(theme, hunt, start: true)),
                   ],
                 ),
@@ -761,7 +763,7 @@ class _HuntCardState extends ConsumerState<HuntCard>
               ],
             ),
           ),
-          Expanded(child: controls),
+          Expanded(flex: 6, child: controls),
         ],
       );
     }
@@ -771,10 +773,7 @@ class _HuntCardState extends ConsumerState<HuntCard>
       spacing: 12,
       children: [
         Center(
-          child: _FocusSprite(
-            form: hunt.formRef,
-            size: widget.roomy ? 132 : 96,
-          ),
+          child: _FocusSprite(form: hunt.formRef, size: widget.spriteSize),
         ),
         _focusName(theme, hunt),
         ?box,
@@ -1277,7 +1276,7 @@ class _FocusSpriteState extends State<_FocusSprite> {
         message: _shiny ? l10n.focusShowNormal : l10n.focusShowShiny,
         child: InkWell(
           key: const ValueKey('focus-sprite'),
-          customBorder: const CircleBorder(),
+          borderRadius: BorderRadius.circular(widget.size / 6),
           onTap: () => setState(() => _shiny = !_shiny),
           child: Stack(
             clipBehavior: Clip.none,
@@ -1287,13 +1286,13 @@ class _FocusSpriteState extends State<_FocusSprite> {
                 width: size,
                 height: size,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(size / 6),
+                  color: theme.colorScheme.surfaceContainer,
                 ),
                 alignment: Alignment.center,
                 child: PokemonSprite(
                   url: widget.form?.spriteFor(shiny: _shiny),
-                  size: size * 0.8,
+                  size: size * 0.95,
                 ),
               ),
               Positioned(
