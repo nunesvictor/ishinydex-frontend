@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
 import 'package:ishinydex/features/catalog/domain/catalog.dart';
+import 'package:ishinydex/features/shiny_hunts/data/hunt_cooldown_storage.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/shiny_odds.dart';
 import 'package:ishinydex/features/shiny_hunts/presentation/hunt_focus_page.dart';
@@ -90,12 +91,14 @@ void main() {
     WidgetTester tester, {
     Size size = compactSize,
     Locale locale = portuguese,
+    HuntCooldownStorage? cooldown,
   }) => pumpWidgetApp(
     tester,
     const Scaffold(body: HuntCards(paused: false)),
     size: size,
     locale: locale,
     hunts: backend,
+    cooldown: cooldown,
     overrides: [
       fakeBackendProvider.overrideWithValue(backend),
       clockProvider.overrideWithValue(() => now),
@@ -154,11 +157,16 @@ void main() {
     // Três passos em 36 s: 300 por hora. O redesenho periódico pega o
     // tempo que passou.
     await tester.pump(const Duration(seconds: 15));
-    expect(find.text('300 encontros/h'), findsOne);
-    expect(find.text('nesta sessão · 0 min'), findsOne);
+    expect(
+      find.text('300 encontros/h nesta sessão', findRichText: true),
+      findsOne,
+    );
     // 1/100 com 14 encontros: 0,14×. Só a próxima marca, 1× (#469).
     expect(find.byKey(const ValueKey('hunt-pace-mark-2')), findsNothing);
-    expect(find.text('até 1× 18 min', findRichText: true), findsOne);
+    expect(
+      find.text('até 1×: faltam 86 · 18 min', findRichText: true),
+      findsOne,
+    );
 
     // Seis minutos fora do app: a sessão acaba, e o ritmo volta a medir
     // (#479).
@@ -276,14 +284,16 @@ void main() {
     }
 
     await paced(sr.id);
-    expect(find.text('360 resets/h'), findsOne);
-    expect(find.text('this session · 0 min'), findsOne);
+    expect(
+      find.text('360 resets/h this session', findRichText: true),
+      findsOne,
+    );
     expect(find.byKey(const ValueKey('hunt-pace-mark-1')), findsNothing);
     await tap(tester, find.byTooltip('Leave focus mode'));
 
     await paced(never.id);
-    expect(find.text('until 1× —', findRichText: true), findsOne);
-    expect(find.text('until 2× —', findRichText: true), findsNothing);
+    expect(find.text('until 1×: —', findRichText: true), findsOne);
+    expect(find.text('until 2×: —', findRichText: true), findsNothing);
     await tap(tester, find.byTooltip('Leave focus mode'));
   });
 
@@ -351,6 +361,9 @@ void main() {
     await tester.pumpAndSettle();
     expect((await hunt(h.id)).count, 2000);
     expect(find.text('2.000'), findsOne);
+    // O Quebrou da linha das odds zera a cadeia.
+    await tap(tester, find.text('Quebrou'));
+    expect((await hunt(h.id)).chain, 0);
     await close(tester);
   });
 
@@ -404,7 +417,203 @@ void main() {
       await tap(tester, plusOne());
     }
     await tester.pump(const Duration(seconds: 15));
-    expect(find.text('300 encontros/h'), findsOne);
+    expect(
+      find.textContaining('300 encontros/h', findRichText: true),
+      findsOne,
+    );
     await close(tester);
+  });
+
+  group('v4 (#478)', () {
+    Finder sheet() => find.byKey(const ValueKey('hunt-focus-details-sheet'));
+
+    Future<void> closeSheet(WidgetTester tester) async {
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(sheet(), findsNothing);
+    }
+
+    testWidgets('o sprite alterna; o nome abre os detalhes, com o Quebrou', (
+      tester,
+    ) async {
+      final h = await add(
+        ShinyHunt(
+          id: 0,
+          form: 1,
+          save: saveId,
+          method: 'sos',
+          count: 1233,
+          chain: 12,
+          bestChain: 12,
+        ),
+      );
+      await pump(tester);
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const ValueKey('hunt-open-focus')));
+      // A linha das odds: a cadeia e o múltiplo, sem a barra.
+      expect(find.textContaining('cadeia 12 · 24,9×'), findsOne);
+      expect(find.byKey(const ValueKey('hunt-odds-progress')), findsNothing);
+
+      expect(find.text('Shiny'), findsOne);
+      await tap(tester, find.byKey(const ValueKey('focus-sprite')));
+      expect(find.text('Normal'), findsOne);
+      expect(find.byTooltip('Mostrar o shiny'), findsOne);
+      await tap(tester, find.byKey(const ValueKey('focus-sprite')));
+      expect(find.text('Shiny'), findsOne);
+
+      await tap(tester, find.byKey(const ValueKey('hunt-focus-details')));
+      expect(sheet(), findsOne);
+      // As odds completas: a linha da cadeia e a barra.
+      expect(
+        find.descendant(of: sheet(), matching: find.text('Cadeia atual ')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: sheet(),
+          matching: find.byKey(const ValueKey('hunt-odds-progress')),
+        ),
+        findsOne,
+      );
+      await tap(
+        tester,
+        find.descendant(of: sheet(), matching: find.text('Quebrou')),
+      );
+      expect((await hunt(h.id)).chain, 0);
+      // Sem cadeia, o Quebrou dos detalhes desliga.
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.descendant(
+                of: sheet(),
+                matching: find.widgetWithText(OutlinedButton, 'Quebrou'),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await closeSheet(tester);
+      await close(tester);
+    });
+
+    testWidgets('caçada de uma pré-evolução: o objetivo sob o nome', (
+      tester,
+    ) async {
+      await add(
+        ShinyHunt(id: 0, form: 4, goal: 6, save: saveId, method: 'random'),
+      );
+      await pump(tester);
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const ValueKey('hunt-open-focus')));
+      expect(find.byKey(const ValueKey('hunt-goal')), findsOne);
+      // Sem encontros, a linha das odds não tem múltiplo.
+      expect(find.textContaining('×'), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('o menu: detalhes, intervalo no +1, editar e Encontrei!', (
+      tester,
+    ) async {
+      final storage = InMemoryHuntCooldownStorage();
+      final h = await add(
+        ShinyHunt(id: 0, form: 1, save: saveId, method: 'random', count: 10),
+      );
+      await pump(tester, cooldown: storage);
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const ValueKey('hunt-open-focus')));
+
+      await tap(tester, find.byTooltip('Mais ações'));
+      await tap(tester, find.text('Detalhes da caçada'));
+      expect(sheet(), findsOne);
+      await closeSheet(tester);
+
+      // Desligado, dois toques seguidos contam os dois.
+      await tester.tap(plusOne());
+      await tester.pumpAndSettle();
+      await tester.tap(plusOne());
+      await tester.pumpAndSettle();
+      expect((await hunt(h.id)).count, 12);
+
+      await tap(tester, find.byTooltip('Mais ações'));
+      expect(
+        find.text(
+          'Bloqueia o +1 por 0,5 s depois de cada toque. '
+          'Desligue ao caçar em dois aparelhos.',
+        ),
+        findsOne,
+      );
+      // A chave só mostra: quem troca é o item do menu.
+      tester
+          .widget<SwitchListTile>(
+            find.byKey(const ValueKey('hunt-cooldown-switch')),
+          )
+          .onChanged!(true);
+      expect(await storage.read(), isFalse);
+      await tap(tester, find.text('Intervalo no +1'));
+      expect(await storage.read(), isTrue);
+
+      // Ligado: o segundo toque cai no intervalo; o −1 segue livre.
+      await tester.tap(plusOne());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('hunt-cooldown')), findsOne);
+      await tester.tap(plusOne(), warnIfMissed: false);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Menos um (segure para repetir)'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('hunt-cooldown')), findsNothing);
+      expect((await hunt(h.id)).count, 12);
+      await tester.tap(plusOne());
+      await tester.pumpAndSettle();
+      expect((await hunt(h.id)).count, 13);
+
+      await tap(tester, find.byTooltip('Mais ações'));
+      await tap(tester, find.text('Editar'));
+      expect(find.text('Editar caçada'), findsOne);
+      Navigator.of(tester.element(find.text('Editar caçada'))).pop();
+      await tester.pumpAndSettle();
+
+      await tap(tester, find.byTooltip('Mais ações'));
+      await tap(tester, find.text('Encontrei!'));
+      // O cadastro do espécime abre por cima do modo foco.
+      expect(find.byType(HuntFocusPage, skipOffstage: false), findsOne);
+      expect(find.byKey(const ValueKey('hunt-focus-details')), findsNothing);
+    });
+
+    testWidgets('deitado (#474): duas colunas, sem o selo da tela acesa', (
+      tester,
+    ) async {
+      wakelockPlusPlatformInstance = _Wakelock();
+      final h = await add(
+        ShinyHunt(id: 0, form: 1, save: saveId, method: 'random', count: 10),
+      );
+      await pump(tester, size: const Size(844, 390));
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const ValueKey('hunt-open-focus')));
+      expect(find.byKey(const ValueKey('focus-screen-on')), findsNothing);
+      expect(
+        tester.widget(find.byKey(ValueKey('hunt-card-${h.id}'))),
+        isA<Row>(),
+      );
+      await tap(tester, plusOne());
+      expect((await hunt(h.id)).count, 11);
+      await close(tester);
+    });
+
+    testWidgets('em pé numa tela baixa: o sprite menor', (tester) async {
+      await add(
+        ShinyHunt(id: 0, form: 1, save: saveId, method: 'random', count: 10),
+      );
+      await pump(tester, size: const Size(360, 600));
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const ValueKey('hunt-open-focus')));
+      expect(
+        tester.getSize(find.byKey(const ValueKey('focus-sprite'))).width,
+        96,
+      );
+      await close(tester);
+    });
   });
 }

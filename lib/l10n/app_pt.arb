@@ -311,9 +311,10 @@
   "paceMeasuring": "Ritmo: medindo…",
   "paceMeasuringHint": "Aparece depois de alguns +1 nesta sessão.",
   "pacePerHour": "{count} {unit}/h",
-  "paceSession": "nesta sessão · {duration}",
+  "paceSession": "nesta sessão",
   "paceUntil": "até {multiple}×",
   "paceUnreachable": "—",
+  "paceLeft": "faltam {steps}",
   "huntResume": "Retomar",
   "timerStop": "Parar",
   "timerStart": "Iniciar",
@@ -1188,5 +1189,10 @@
   "compareSummary": "{percent}% da imagem muda de forma visível: as partes em rosa.",
   "compareColors": "Cores principais: normal → shiny",
   "compareAlmostSame": "quase igual",
-  "compareFailed": "Não deu para baixar as imagens. Confira a internet e tente de novo."
+  "compareFailed": "Não deu para baixar as imagens. Confira a internet e tente de novo.",
+  "huntFocusDetails": "Detalhes da caçada",
+  "huntCooldown": "Intervalo no +1",
+  "huntCooldownHint": "Bloqueia o +1 por 0,5 s depois de cada toque. Desligue ao caçar em dois aparelhos.",
+  "focusShowNormal": "Mostrar o normal",
+  "focusShowShiny": "Mostrar o shiny"
 }

@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
 import 'package:ishinydex/core/platform/screen_awake.dart';
+import 'package:ishinydex/core/widgets/mark_icons.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/hunt_pace.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/presentation/hunt_card.dart';
+import 'package:ishinydex/features/shiny_hunts/presentation/start_hunt_sheet.dart';
 import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
 import 'package:ishinydex/features/specimens/presentation/specimen_labels.dart';
 import 'package:material_ui/material_ui.dart';
@@ -90,6 +92,73 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
     });
   }
 
+  /// O menu ••• do modo foco (#478): Encontrei!, os detalhes, o intervalo
+  /// no +1 (#473), Editar e Pausar.
+  Widget _menu(ShinyHunt hunt) {
+    final l10n = context.l10n;
+    final cooldown = ref.watch(huntCooldownProvider);
+    return PopupMenuButton<String>(
+      tooltip: l10n.moreActions,
+      onSelected: (action) => switch (action) {
+        'found' => unawaited(finishHunt(context, hunt)),
+        'details' => unawaited(showHuntDetails(context, hunt)),
+        'cooldown' => unawaited(
+          ref.read(huntCooldownProvider.notifier).toggle(),
+        ),
+        'edit' => unawaited(showHuntSheet(context, editing: hunt)),
+        _ => unawaited(
+          runHuntAction(
+            context,
+            () => ref.read(shinyHuntActionsProvider).pause(hunt),
+          ),
+        ),
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'found',
+          child: ListTile(
+            leading: const ShinyIcon(size: 22),
+            title: Text(l10n.huntFound),
+          ),
+        ),
+        PopupMenuItem(
+          value: 'details',
+          child: ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: Text(l10n.huntFocusDetails),
+          ),
+        ),
+        PopupMenuItem(
+          value: 'cooldown',
+          // O toque é do item do menu (fecha e troca); a chave só mostra.
+          child: IgnorePointer(
+            child: SwitchListTile(
+              key: const ValueKey('hunt-cooldown-switch'),
+              value: cooldown,
+              onChanged: (_) {},
+              title: Text(l10n.huntCooldown),
+              subtitle: Text(l10n.huntCooldownHint),
+            ),
+          ),
+        ),
+        PopupMenuItem(
+          value: 'edit',
+          child: ListTile(
+            leading: const Icon(Icons.edit),
+            title: Text(l10n.edit),
+          ),
+        ),
+        PopupMenuItem(
+          value: 'pause',
+          child: ListTile(
+            leading: const Icon(Icons.pause),
+            title: Text(l10n.huntPause),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -103,14 +172,20 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
     final now = ref.read(shinyHuntActionsProvider).now();
     if (hunt != null) _pace.observe(hunt.count, now);
     final odds = hunt == null ? null : ref.watch(huntOddsProvider)(hunt);
+    final size = MediaQuery.sizeOf(context);
+    // Deitado num celular (#474): a caçada de um lado e o contador do
+    // outro, sem o selo da tela acesa, para sobrar espaço.
+    final landscape = size.width > size.height && size.height < 600;
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: landscape ? 44 : null,
+        actions: [if (hunt != null) _menu(hunt)],
         leading: IconButton(
           tooltip: context.l10n.huntFocusClose,
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.close),
         ),
-        title: _screenOn
+        title: _screenOn && !landscape
             ? DecoratedBox(
                 key: const ValueKey('focus-screen-on'),
                 decoration: BoxDecoration(
@@ -145,13 +220,15 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
                     alignment: Alignment.topCenter,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxWidth: 560,
+                        maxWidth: landscape ? 900 : 560,
                         minHeight: constraints.maxHeight - 16,
                       ),
                       child: IntrinsicHeight(
                         child: HuntCard(
                           hunt: hunt,
                           focus: true,
+                          landscape: landscape,
+                          roomy: constraints.maxHeight >= 640,
                           locked: all.any((h) => h.running && h.id != hunt.id),
                           below: hunt.timed
                               ? null
@@ -159,7 +236,6 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
                                   hunt: hunt,
                                   odds: odds,
                                   perHour: _pace.perHour(now),
-                                  elapsed: _pace.elapsed(now),
                                 ),
                         ),
                       ),
@@ -180,14 +256,12 @@ class HuntPacePanel extends StatelessWidget {
     required this.hunt,
     required this.odds,
     required this.perHour,
-    required this.elapsed,
     super.key,
   });
 
   final ShinyHunt hunt;
   final HuntOdds? odds;
   final double? perHour;
-  final Duration? elapsed;
 
   @override
   Widget build(BuildContext context) {
@@ -225,41 +299,45 @@ class HuntPacePanel extends StatelessWidget {
         l10n.unitEncounters,
       _ => l10n.huntUnit(hunt.unit),
     };
-    return Column(
+    final strong = small?.copyWith(fontWeight: FontWeight.w600);
+    // Uma linha (#478): o ritmo da sessão e, à direita, a próxima marca,
+    // com os encontros que faltam (#477) e o tempo nesse ritmo.
+    return Wrap(
       key: const ValueKey('hunt-pace'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 4,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          children: [
-            Text(
-              l10n.pacePerHour(number.format(perHour.round()), unit),
-              style: theme.textTheme.titleSmall,
-            ),
-            Text(
-              l10n.paceSession(timerLabel(elapsed ?? Duration.zero)),
-              style: small,
-            ),
-          ],
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: l10n.pacePerHour(number.format(perHour.round()), unit),
+                style: theme.textTheme.titleSmall,
+              ),
+              TextSpan(text: ' ${l10n.paceSession}', style: small),
+            ],
+          ),
         ),
         for (final mark in marks)
           Text.rich(
             key: ValueKey('hunt-pace-mark-${mark.multiple}'),
             TextSpan(
               children: [
-                TextSpan(text: '${l10n.paceUntil(mark.multiple)} '),
-                TextSpan(
-                  text: switch (mark.steps) {
-                    final steps? => timerLabel(
-                      Duration(minutes: (steps / perHour * 60).ceil()),
+                TextSpan(text: '${l10n.paceUntil(mark.multiple)}: '),
+                ...switch (mark.steps) {
+                  final steps? => [
+                    TextSpan(text: l10n.paceLeft(number.format(steps))),
+                    const TextSpan(text: ' · '),
+                    TextSpan(
+                      text: timerLabel(
+                        Duration(minutes: (steps / perHour * 60).ceil()),
+                      ),
+                      style: strong,
                     ),
-                    null => l10n.paceUnreachable,
-                  },
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
+                  ],
+                  null => [TextSpan(text: l10n.paceUnreachable, style: strong)],
+                },
               ],
             ),
             style: small,

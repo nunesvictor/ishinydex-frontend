@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:dio/dio.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:ishinydex/core/clock.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
 import 'package:ishinydex/features/personal_dex/domain/models.dart';
+import 'package:ishinydex/features/shiny_hunts/data/hunt_cooldown_storage.dart';
 import 'package:ishinydex/features/shiny_hunts/data/sprite_source.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/shiny_hunt_repository.dart';
@@ -176,3 +178,37 @@ final FutureProviderFamily<SpriteDiff, FormRef> spriteDiffProvider =
       ).wait;
       return SpriteDiff.of(normal, shiny);
     });
+
+final huntCooldownStorageProvider = Provider<HuntCooldownStorage>(
+  (ref) => const PrefsHuntCooldownStorage(),
+);
+
+/// O intervalo no +1 do modo foco (#473): desligado até a escolha guardada
+/// chegar. Ligado, o +1 fica bloqueado por [HuntCooldown.duration] depois
+/// de cada toque.
+final huntCooldownProvider = NotifierProvider<HuntCooldown, bool>(
+  HuntCooldown.new,
+);
+
+class HuntCooldown extends Notifier<bool> {
+  /// Fixo (decisão do usuário, 2026-12-25).
+  static const duration = Duration(milliseconds: 500);
+
+  var _chosen = false;
+
+  @override
+  bool build() {
+    unawaited(
+      ref.read(huntCooldownStorageProvider).read().then((on) {
+        if (!_chosen) state = on;
+      }),
+    );
+    return false;
+  }
+
+  Future<void> toggle() async {
+    _chosen = true;
+    state = !state;
+    await ref.read(huntCooldownStorageProvider).write(on: state);
+  }
+}
