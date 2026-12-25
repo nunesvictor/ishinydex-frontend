@@ -413,7 +413,15 @@ O painel das odds fica compacto (o "Quebrou" na linha da chance).
 No PWA, o navegador solta a tela acesa quando o app vai para o fundo, e o
 `wakelock_plus` (o NoSleep.js por baixo) não a pede de volta: ele esquece que
 tinha uma. Por isso, a tela de foco ouve a volta ao app
-(`AppLifecycleListener.onResume`) e pede de novo (#467). Abre pelo item "Modo foco" do menu ••• do cartão ou tocando
+(`AppLifecycleListener.onResume`) e pede de novo (#467).
+
+O ritmo da sessão (`HuntPace`) também ouve a ida e a volta (#479):
+- fora do app por mais de 5 minutos, a sessão acaba;
+- fora por menos, o tempo fora não conta;
+- mais de 5 minutos sem +1 com o app aberto também encerram a sessão.
+
+Nos dois casos de sessão encerrada, o ritmo volta a "medindo…" até o próximo
++1 juntar passos de novo. Abre pelo item "Modo foco" do menu ••• do cartão ou tocando
 no nome e no jogo. Enquanto ela está aberta, a tela fica acesa
 (`core/platform/screen_awake.dart`, sobre o `wakelock_plus`), com o selo
 "Tela acesa" no topo quando o aparelho atendeu. A caçada vem da lista: quando

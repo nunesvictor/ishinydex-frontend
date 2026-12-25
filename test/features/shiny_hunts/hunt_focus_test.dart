@@ -160,6 +160,22 @@ void main() {
     expect(find.byKey(const ValueKey('hunt-pace-mark-2')), findsNothing);
     expect(find.text('até 1× 18 min', findRichText: true), findsOne);
 
+    // Seis minutos fora do app: a sessão acaba, e o ritmo volta a medir
+    // (#479).
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    now = now.add(const Duration(minutes: 6));
+    [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await tester.pumpAndSettle();
+    expect(find.text('Ritmo: medindo…'), findsOne);
+
     await close(tester);
     expect(find.byKey(ValueKey('hunt-card-${h.id}')), findsOne);
   });

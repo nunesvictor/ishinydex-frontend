@@ -11,6 +11,10 @@ import 'package:ishinydex/features/shiny_hunts/domain/shiny_odds.dart';
 /// base. Uma contagem abaixo da base (o −1 depois do começo) ou um salto
 /// grande de uma vez (a contagem digitada) não são ritmo: o relógio volta a
 /// esperar o próximo +1.
+///
+/// Pausas (#479): mais de [breakAfter] fora do app ou sem +1 encerram a
+/// sessão, e o próximo +1 começa outra; uma saída curta do app só não conta
+/// no tempo.
 class HuntPace {
   /// O maior passo de uma vez que ainda conta como ritmo: o segurar o +1
   /// grava de uma vez o que andou.
@@ -20,9 +24,41 @@ class HuntPace {
   static const minSteps = 3;
   static const minElapsed = Duration(seconds: 30);
 
+  /// A pausa (fora do app ou sem +1) que encerra a sessão.
+  static const breakAfter = Duration(minutes: 5);
+
   int? _seen;
   int? _base;
   DateTime? _start;
+
+  /// O último passo para a frente, para medir a pausa até o próximo.
+  DateTime? _last;
+
+  /// Quando o app foi para o fundo.
+  DateTime? _hiddenAt;
+
+  void _reset() {
+    _start = null;
+    _base = null;
+    _last = null;
+  }
+
+  /// O app foi para o fundo em [now] (se avisar duas vezes, vale a
+  /// primeira).
+  void hide(DateTime now) => _hiddenAt ??= now;
+
+  /// O app voltou em [now]: fora por mais de [breakAfter], a sessão acaba;
+  /// menos que isso, o tempo fora sai da conta.
+  void resume(DateTime now) {
+    final hiddenAt = _hiddenAt;
+    _hiddenAt = null;
+    final start = _start;
+    if (hiddenAt == null || start == null) return;
+    final away = now.difference(hiddenAt);
+    if (away > breakAfter) return _reset();
+    _start = start.add(away);
+    _last = _last?.add(away);
+  }
 
   /// Olha a contagem [count] em [now].
   void observe(int count, DateTime now) {
@@ -31,19 +67,25 @@ class HuntPace {
     if (seen == null || count == seen) return;
     final step = count - seen;
     if (step < 0 && count >= (_base ?? count + 1)) return;
-    if (step > 0 && step <= maxStep && _start == null) {
+    final paused = _last != null && now.difference(_last!) > breakAfter;
+    if (step > 0 && step <= maxStep && (_start == null || paused)) {
       _start = now;
       _base = count;
     } else if (step > maxStep || step < 0) {
-      _start = null;
-      _base = null;
+      _reset();
     }
+    if (step > 0 && _start != null) _last = now;
   }
 
-  /// O tempo desde o começo do relógio, ou nulo antes do primeiro +1.
+  /// O tempo desde o começo do relógio, ou nulo antes do primeiro +1 e
+  /// depois de uma pausa maior que [breakAfter].
   Duration? elapsed(DateTime now) {
     final start = _start;
-    return start == null ? null : now.difference(start);
+    final last = _last;
+    if (start == null || (last != null && now.difference(last) > breakAfter)) {
+      return null;
+    }
+    return now.difference(start);
   }
 
   /// Os encontros por hora em [now]; nulo com poucos passos ou pouco tempo.
