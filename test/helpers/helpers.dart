@@ -10,6 +10,7 @@ import 'package:ishinydex/core/widgets/pokemon_sprite.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
 import 'package:ishinydex/features/personal_dex/data/last_dex_storage.dart';
 import 'package:ishinydex/features/personal_dex/personal_dex_providers.dart';
+import 'package:ishinydex/features/shiny_hunts/data/hunt_cooldown_storage.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/shiny_hunt_repository.dart';
 import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,6 +77,9 @@ Future<void> pumpWidgetApp(
 
   /// As caçadas em andamento (#164); por padrão, nenhuma, sem latência.
   ShinyHuntRepository? hunts,
+
+  /// O intervalo no +1 do modo foco (#473); por padrão, desligado.
+  HuntCooldownStorage? cooldown,
 }) async {
   await setScreenSize(tester, size);
   await tester.pumpWidget(
@@ -83,6 +87,9 @@ Future<void> pumpWidgetApp(
       retry: noRetry,
       overrides: [
         shinyHuntRepositoryProvider.overrideWithValue(hunts ?? FakeBackend()),
+        huntCooldownStorageProvider.overrideWithValue(
+          cooldown ?? InMemoryHuntCooldownStorage(),
+        ),
         ...overrides,
       ],
       child: MaterialApp(
@@ -130,6 +137,9 @@ Future<FakeBackend> pumpFullApp(
         ),
         themeModeStorageProvider.overrideWithValue(
           themeModeStorage ?? InMemoryThemeModeStorage(),
+        ),
+        huntCooldownStorageProvider.overrideWithValue(
+          InMemoryHuntCooldownStorage(),
         ),
         ...overrides,
       ],

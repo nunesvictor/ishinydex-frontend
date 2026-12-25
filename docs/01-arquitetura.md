@@ -408,7 +408,30 @@ outro:
   nada) a cada +1 e −1;
 - no cronômetro, o tempo grande e Iniciar/Parar largo.
 
-O painel das odds fica compacto (o "Quebrou" na linha da chance).
+Na v4 (#478), o modo foco deixou de ser o cartão esticado: o `HuntCard`
+com `focus: true` monta outro layout (`_focusLayout`), com o que importa
+durante a caçada:
+- o sprite grande, o shiny primeiro, e tocar
+  alterna com o normal ali mesmo (`_FocusSprite`, com a etiqueta embaixo);
+- o nome e o objetivo, pequenos; tocar abre os **detalhes**
+  (`showHuntDetails`): jogo, método, save, data, HOME (`HuntIdentity`, o
+  mesmo bloco do cartão) e as odds completas, com a barra e o "Quebrou";
+- um painel de duas linhas: a chance, a cadeia, o múltiplo e o "Quebrou"
+  (`HuntOddsPanel(compact: true)`), e o ritmo com a próxima marca e os
+  encontros que faltam até ela (#477);
+- o contador e os botões embaixo, como na v3.
+
+O menu ••• sai do cartão e vai para a barra (Encontrei!, Detalhes, Intervalo
+no +1, Editar, Pausar). O sprite fica com a altura que sobra da tela
+(`_spriteSize`, na página). Deitado, é a mesma tela, rolando: um layout
+próprio (#474) foi tentado e deixado de lado.
+
+**Intervalo no +1** (#473): uma escolha do aparelho, para todas as caçadas,
+guardada como o tema (`HuntCooldownStorage` no `shared_preferences`,
+`huntCooldownProvider`). Desligada por padrão: quem caça em dois aparelhos
+precisa de toques seguidos. Ligada, cada +1 do modo foco bloqueia o botão
+por 0,5 s (`HuntCooldown.duration`), com uma faixa enchendo por cima dele
+(um `AnimationController` no estado do cartão); o −1 segue livre.
 
 No PWA, o navegador solta a tela acesa quando o app vai para o fundo, e o
 `wakelock_plus` (o NoSleep.js por baixo) não a pede de volta: ele esquece que
@@ -431,8 +454,8 @@ cima, para o cadastro e o card do "Encontrei!" abrirem por cima dela.
 O painel de ritmo (`HuntPacePanel`, `domain/hunt_pace.dart`) mede os encontros
 por hora só na sessão, em memória: o relógio começa no primeiro +1 depois de
 abrir, e a contagem abaixo do começo ou um salto grande (a contagem digitada)
-o fazem esperar o próximo +1. Com o ritmo, mostra o tempo até as três próximas
-marcas inteiras das odds (`nextOddsMarks`): cada encontro soma −ln(1 − p) no
+o fazem esperar o próximo +1. Com o ritmo, mostra a próxima marca inteira das
+odds, com os encontros que faltam e o tempo nesse ritmo (`nextOddsMarks`): cada encontro soma −ln(1 − p) no
 múltiplo, com a cadeia e o Search Level andando como no +1. No cronômetro, não
 há ritmo.
 
