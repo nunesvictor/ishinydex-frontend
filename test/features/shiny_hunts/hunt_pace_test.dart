@@ -200,4 +200,64 @@ void main() {
       );
     });
   });
+
+  group('pausas (#479)', () {
+    final t0 = DateTime(2026, 12, 24, 20);
+    DateTime at(int seconds) => t0.add(Duration(seconds: seconds));
+
+    HuntPace started() {
+      final pace = HuntPace();
+      for (var i = 0; i <= 4; i++) {
+        pace.observe(10 + i, at(i * 10));
+      }
+      return pace;
+    }
+
+    test('saída curta do app: o tempo fora não conta', () {
+      final pace = started();
+      // 3 passos em 30 s (do primeiro +1, aos 10 s, até os 40 s).
+      expect(pace.perHour(at(40)), 360);
+      pace
+        ..hide(at(40))
+        ..hide(at(50))
+        ..resume(at(40 + 240));
+      expect(pace.elapsed(at(280)), const Duration(seconds: 30));
+      expect(pace.perHour(at(280)), 360);
+      // Sem ter ido para o fundo, a volta não muda nada.
+      pace.resume(at(300));
+      expect(pace.elapsed(at(300)), const Duration(seconds: 50));
+    });
+
+    test('mais de 5 min fora do app: sessão nova', () {
+      final pace = started()
+        ..hide(at(40))
+        ..resume(at(40 + 6 * 60));
+      expect(pace.elapsed(at(400)), isNull);
+      expect(pace.perHour(at(400)), isNull);
+      // O próximo +1 começa outra sessão, com a contagem de base.
+      pace.observe(15, at(410));
+      expect(pace.elapsed(at(420)), const Duration(seconds: 10));
+      for (var i = 1; i <= 3; i++) {
+        pace.observe(15 + i, at(410 + i * 10));
+      }
+      expect(pace.perHour(at(440)), 360);
+    });
+
+    test('mais de 5 min sem +1 com o app aberto: sessão nova', () {
+      final pace = started();
+      expect(pace.elapsed(at(40 + 5 * 60)), isNotNull);
+      expect(pace.elapsed(at(41 + 5 * 60)), isNull);
+      const later = 40 + 10 * 60;
+      pace.observe(15, at(later));
+      expect(pace.elapsed(at(later + 30)), const Duration(seconds: 30));
+      expect(pace.perHour(at(later + 30)), isNull);
+    });
+
+    test('voltar sem sessão não faz nada', () {
+      final pace = HuntPace()
+        ..hide(at(0))
+        ..resume(at(10));
+      expect(pace.elapsed(at(10)), isNull);
+    });
+  });
 }

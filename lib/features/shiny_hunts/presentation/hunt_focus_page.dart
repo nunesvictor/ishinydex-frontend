@@ -46,13 +46,22 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
 
   /// Ao voltar para o app, pede a tela acesa de novo (#467): o navegador a
   /// solta quando o app vai para o fundo, e o `wakelock_plus` (o NoSleep.js
-  /// por baixo) não a pede de volta sozinho.
+  /// por baixo) não a pede de volta sozinho. E avisa o ritmo da ida e da
+  /// volta, para ele não contar o tempo fora (#479).
   late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_keepOn()));
+    _lifecycle = AppLifecycleListener(
+      // O ritmo não conta o tempo fora do app (#479).
+      onHide: () => _pace.hide(_now()),
+      onResume: () {
+        _pace.resume(_now());
+        setState(() {});
+        unawaited(_keepOn());
+      },
+    );
     unawaited(_keepOn());
     _tick = Timer.periodic(const Duration(seconds: 15), (_) => setState(() {}));
   }
@@ -69,6 +78,8 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
     unawaited(releaseScreen());
     super.dispose();
   }
+
+  DateTime _now() => ref.read(shinyHuntActionsProvider).now();
 
   /// Fecha a tela quando ela for a de cima.
   void _closeWhenCurrent() {
