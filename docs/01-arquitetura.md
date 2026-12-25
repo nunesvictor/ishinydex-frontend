@@ -411,7 +411,7 @@ outro:
 Na v4 (#478), o modo foco deixou de ser o cartão esticado: o `HuntCard`
 com `focus: true` monta outro layout (`_focusLayout`), com o que importa
 durante a caçada:
-- o sprite grande (132; 96 numa tela baixa), o shiny primeiro, e tocar
+- o sprite grande, o shiny primeiro, e tocar
   alterna com o normal ali mesmo (`_FocusSprite`, com a etiqueta embaixo);
 - o nome e o objetivo, pequenos; tocar abre os **detalhes**
   (`showHuntDetails`): jogo, método, save, data, HOME (`HuntIdentity`, o
@@ -422,9 +422,9 @@ durante a caçada:
 - o contador e os botões embaixo, como na v3.
 
 O menu ••• sai do cartão e vai para a barra (Encontrei!, Detalhes, Intervalo
-no +1, Editar, Pausar). Deitado num celular (largura maior que a altura, e
-altura abaixo de 600), são duas colunas: a caçada à esquerda (6/11 da largura; o sprite fica com a altura que o painel deixa, e o pé do painel alinha com o dos botões) e o
-contador com os botões à direita, sem o selo "Tela acesa" (#474).
+no +1, Editar, Pausar). O sprite fica com a altura que sobra da tela
+(`_spriteSize`, na página). Deitado, é a mesma tela, rolando: um layout
+próprio (#474) foi tentado e deixado de lado.
 
 **Intervalo no +1** (#473): uma escolha do aparelho, para todas as caçadas,
 guardada como o tema (`HuntCooldownStorage` no `shared_preferences`,

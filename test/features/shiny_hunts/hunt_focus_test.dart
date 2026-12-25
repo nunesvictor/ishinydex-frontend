@@ -582,26 +582,6 @@ void main() {
       expect(find.byKey(const ValueKey('hunt-focus-details')), findsNothing);
     });
 
-    testWidgets('deitado (#474): duas colunas, sem o selo da tela acesa', (
-      tester,
-    ) async {
-      wakelockPlusPlatformInstance = _Wakelock();
-      final h = await add(
-        ShinyHunt(id: 0, form: 1, save: saveId, method: 'random', count: 10),
-      );
-      await pump(tester, size: const Size(844, 390));
-      await tester.pumpAndSettle();
-      await tap(tester, find.byKey(const ValueKey('hunt-open-focus')));
-      expect(find.byKey(const ValueKey('focus-screen-on')), findsNothing);
-      expect(
-        tester.widget(find.byKey(ValueKey('hunt-card-${h.id}'))),
-        isA<Row>(),
-      );
-      await tap(tester, plusOne());
-      expect((await hunt(h.id)).count, 11);
-      await close(tester);
-    });
-
     testWidgets('em pé numa tela baixa: o sprite menor', (tester) async {
       await add(
         ShinyHunt(id: 0, form: 1, save: saveId, method: 'random', count: 10),

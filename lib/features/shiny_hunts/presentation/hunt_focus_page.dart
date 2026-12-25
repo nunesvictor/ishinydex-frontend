@@ -92,10 +92,9 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
     });
   }
 
-  /// Em pé, o sprite fica com o que sobra da tela (#478): a altura menos
-  /// o nome, o contador, os botões e as linhas do painel que existem (as
-  /// odds, o ritmo). No mínimo 96; no máximo, a largura da tela. Deitado, o
-  /// cartão mede o sprite sozinho (sem rolagem, ele pode).
+  /// O sprite fica com o que sobra da tela (#478): a altura menos o nome,
+  /// o contador, os botões e as linhas do painel que existem (as odds, o
+  /// ritmo). No mínimo 96; no máximo, a largura da tela.
   static double _spriteSize(
     BoxConstraints constraints, {
     required int panelLines,
@@ -186,20 +185,15 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
     final now = ref.read(shinyHuntActionsProvider).now();
     if (hunt != null) _pace.observe(hunt.count, now);
     final odds = hunt == null ? null : ref.watch(huntOddsProvider)(hunt);
-    final size = MediaQuery.sizeOf(context);
-    // Deitado num celular (#474): a caçada de um lado e o contador do
-    // outro, sem o selo da tela acesa, para sobrar espaço.
-    final landscape = size.width > size.height && size.height < 600;
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: landscape ? 44 : null,
         actions: [if (hunt != null) _menu(hunt)],
         leading: IconButton(
           tooltip: context.l10n.huntFocusClose,
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.close),
         ),
-        title: _screenOn && !landscape
+        title: _screenOn
             ? DecoratedBox(
                 key: const ValueKey('focus-screen-on'),
                 decoration: BoxDecoration(
@@ -232,7 +226,6 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
                   final card = HuntCard(
                     hunt: hunt,
                     focus: true,
-                    landscape: landscape,
                     spriteSize: _spriteSize(
                       constraints,
                       panelLines: (odds == null ? 0 : 1) + (hunt.timed ? 0 : 1),
@@ -246,19 +239,6 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
                             perHour: _pace.perHour(now),
                           ),
                   );
-                  // Deitado (#474), sem rolar: a tela toda é das duas
-                  // colunas, e o sprite fica com o que sobra.
-                  if (landscape) {
-                    return Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 900),
-                          child: card,
-                        ),
-                      ),
-                    );
-                  }
                   return SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     child: Align(

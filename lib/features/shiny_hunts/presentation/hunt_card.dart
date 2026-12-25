@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -144,7 +143,6 @@ class HuntCard extends ConsumerStatefulWidget {
     this.locked = false,
     this.focus = false,
     this.below,
-    this.landscape = false,
     this.spriteSize = 132,
     super.key,
   });
@@ -153,10 +151,6 @@ class HuntCard extends ConsumerStatefulWidget {
   final bool locked;
   final bool focus;
   final Widget? below;
-
-  /// No modo foco (#474): o celular deitado (a caçada à esquerda, o
-  /// contador e os botões à direita).
-  final bool landscape;
 
   /// No modo foco (#478): o lado do sprite, com o espaço que sobra na tela.
   final double spriteSize;
@@ -513,7 +507,6 @@ class _HuntCardState extends ConsumerState<HuntCard>
     required bool enabled,
     required bool chain,
     required String timeText,
-    double buttonHeight = 96,
   }) {
     final l10n = context.l10n;
     if (hunt.timed) {
@@ -557,7 +550,7 @@ class _HuntCardState extends ConsumerState<HuntCard>
           ),
           SizedBox(
             width: double.infinity,
-            height: buttonHeight,
+            height: 96,
             child: hunt.running
                 ? FilledButton.icon(
                     style: FilledButton.styleFrom(
@@ -636,7 +629,7 @@ class _HuntCardState extends ConsumerState<HuntCard>
             ),
             Expanded(
               child: SizedBox(
-                height: buttonHeight,
+                height: 96,
                 child: _repeating(
                   1,
                   enabled: enabled,
@@ -695,7 +688,6 @@ class _HuntCardState extends ConsumerState<HuntCard>
 
   /// O modo foco v4 (#478): o sprite grande, o nome (que abre os detalhes),
   /// o painel das odds e do ritmo e, embaixo, o contador e os botões.
-  /// Deitado (#474), a caçada à esquerda e o contador à direita.
   Widget _focusLayout(
     ThemeData theme,
     ShinyHunt hunt, {
@@ -739,49 +731,7 @@ class _HuntCardState extends ConsumerState<HuntCard>
       enabled: enabled,
       chain: odds?.rule.hasChain ?? false,
       timeText: timeText,
-      buttonHeight: widget.landscape ? 80 : 96,
     );
-    if (widget.landscape) {
-      return Row(
-        key: ValueKey('hunt-card-${hunt.id}'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
-        children: [
-          Expanded(
-            flex: 6,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 8,
-              children: [
-                // O sprite fica com a altura que o painel deixa: assim o pé
-                // do painel alinha com o dos botões, sem vão embaixo. O nome
-                // fica ao lado, com pelo menos 150.
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, c) => Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 12,
-                      children: [
-                        _FocusSprite(
-                          form: hunt.formRef,
-                          size: min(
-                            c.maxHeight - 10,
-                            c.maxWidth - 162,
-                          ).clamp(48.0, double.infinity),
-                        ),
-                        Expanded(child: _focusName(theme, hunt, start: true)),
-                      ],
-                    ),
-                  ),
-                ),
-                ?box,
-              ],
-            ),
-          ),
-          Expanded(flex: 5, child: controls),
-        ],
-      );
-    }
     return Column(
       key: ValueKey('hunt-card-${hunt.id}'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
