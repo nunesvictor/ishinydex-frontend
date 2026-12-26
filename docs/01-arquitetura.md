@@ -511,6 +511,23 @@ O Faltam lista o que ainda falta caçar no dex, na ordem das boxes. Dois grupos 
   atalho "9 shiny locked", que liga esse filtro. A mesma parte aparece na
   lista de dex e no progresso por geração ("Faltam 123 · 9 shiny locked"), só
   em shiny dex (`PersonalDex.locked`, `GenerationProgress.locked`).
+- **Caçados sem depósito** (#475): um shiny nos Espécimes que não está em
+  nenhuma box, cuja casa no dex ainda falta o shiny (vazia ou com o normal).
+  Na prática a caçada já acabou e só falta o depósito, então essas casas
+  saem da lista por padrão (`HuntQuery.withPending` desligado). No lugar
+  delas aparece um aviso no topo, "2 esperando depósito", com os nomes e
+  "Depositar", que abre a folha "Esperando depósito": cada caçado, a casa de
+  destino e, se a casa tem o normal, o aviso de que ele volta aos Espécimes;
+  embaixo, "Depositar os N". A opção "Mostrar os caçados sem depósito", no
+  menu Situação, põe essas casas de volta na lista com a marca "Caçado ·
+  falta depositar" e o botão Depositar no lugar do de caçar (`Hunt.pending`).
+  O backend local decide: `fetchPendingDeposits` casa cada casa com o shiny
+  livre mais antigo da forma, um shiny para uma casa só. No "Encontrei!", a
+  folha "Shiny registrado!" pergunta "Depositar agora?"
+  (`HuntDepositOffer`, com as casas de `fetchDepositTargets`: a primeira que
+  falta o shiny em cada shiny dex). Com dois dex, vem marcado o da aba
+  Caçadas. Depois de depositar, "Desfazer" devolve o normal que estava na
+  casa, ou a deixa vazia.
 
 A lista é agrupada pela box do dex (#282). O `fetchHuntBoxes` devolve as
 boxes com itens no filtro, na mesma ordem da lista paginada, com a contagem e

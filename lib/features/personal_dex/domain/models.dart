@@ -476,6 +476,10 @@ abstract class LinkResult with _$LinkResult {
       _$LinkResultFromJson(json);
 }
 
+/// Um caçado sem depósito (#475): o shiny livre e a casa do dex que falta
+/// ele.
+typedef PendingDeposit = ({Slot slot, int specimenId, String dexName});
+
 @freezed
 abstract class Hunt with _$Hunt {
   const factory Hunt({
@@ -495,6 +499,10 @@ abstract class Hunt with _$Hunt {
     /// As das [versions] em que a forma aparece uma vez por save (#458),
     /// com algum save que ainda não a gastou (ou nenhum save do jogo).
     @Default(<String>[]) List<String> uniqueIn,
+
+    /// Caçado sem depósito (#475): a casa falta o shiny (vazia ou com o
+    /// normal), e há um shiny livre da forma nos Espécimes.
+    @Default(false) bool pending,
   }) = _Hunt;
 
   const Hunt._();
@@ -553,6 +561,10 @@ abstract class HuntQuery with _$HuntQuery {
     /// Só o que dá para caçar em alguma destas versões (as dos saves do
     /// usuário); vazio = qualquer jogo.
     @Default(<String>[]) List<String> versions,
+
+    /// Mostrar os caçados sem depósito (#475); por padrão, ficam fora da
+    /// lista, e um aviso no topo os oferece para depositar.
+    @Default(false) bool withPending,
   }) = _HuntQuery;
 
   const HuntQuery._();
@@ -573,6 +585,7 @@ abstract class HuntQuery with _$HuntQuery {
     search: search,
     situation: situation,
     versions: versions,
+    withPending: withPending,
   );
 
   /// Parâmetros da API. `reasons` vai sempre: sem ele, a API usaria o

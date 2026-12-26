@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
 import 'package:ishinydex/core/web/share_outcome.dart';
 import 'package:ishinydex/core/widgets/pokemon_sprite.dart';
+import 'package:ishinydex/features/personal_dex/presentation/widgets/pending_deposits.dart';
 import 'package:ishinydex/features/specimens/domain/models.dart';
 import 'package:ishinydex/features/specimens/presentation/widgets/hunt_share_card.dart';
 import 'package:ishinydex/features/specimens/specimen_providers.dart';
@@ -170,6 +171,8 @@ class _HuntShareSheetState extends ConsumerState<HuntShareSheet> {
               textAlign: TextAlign.center,
             ),
             Text(l10n.shareFoundText(data.name), textAlign: TextAlign.center),
+            // Depositar na hora (#475), antes de compartilhar.
+            HuntDepositOffer(specimenId: widget.specimen.id),
           ] else
             Text(l10n.shareHuntTitle, style: theme.textTheme.titleLarge),
           // A prévia encolhe para caber; a imagem sai do tamanho cheio.

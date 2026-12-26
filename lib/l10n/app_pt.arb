@@ -1194,5 +1194,16 @@
   "huntCooldown": "Intervalo no +1",
   "huntCooldownHint": "Bloqueia o +1 por 0,5 s depois de cada toque. Desligue ao caçar em dois aparelhos.",
   "focusShowNormal": "Mostrar o normal",
-  "focusShowShiny": "Mostrar o shiny"
+  "focusShowShiny": "Mostrar o shiny",
+  "pendingBanner": "{count, plural, =1{1 esperando depósito} other{{count} esperando depósito}}",
+  "pendingSheetTitle": "Esperando depósito",
+  "pendingSheetHint": "Shinies dos Espécimes que ainda não estão numa box do {dex}.",
+  "pendingReplaces": "Troca o normal que está lá; ele volta aos Espécimes",
+  "pendingDepositAll": "{count, plural, =1{Depositar} other{Depositar os {count}}}",
+  "pendingTag": "Caçado · falta depositar",
+  "pendingShow": "Mostrar os caçados sem depósito",
+  "pendingShowHint": "O shiny já está nos Espécimes, mas não numa box",
+  "pendingDeposited": "{count, plural, =1{Depositado} other{{count} depositados}}",
+  "depositNowTitle": "Depositar agora?",
+  "depositedTitle": "Depositado"
 }

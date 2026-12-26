@@ -31,7 +31,7 @@ void main() {
       expect(find.text('Faltam 19 · 1 shiny locked'), findsOneWidget);
 
       await _go(tester, Routes.hunts(dexId: 1));
-      expect(find.text('18 para caçar'), findsOneWidget);
+      expect(find.text('9 para caçar'), findsOneWidget);
       expect(find.text('Venusaur'), findsNothing);
 
       // O atalho liga "Só shiny locked".
@@ -89,7 +89,7 @@ void main() {
       );
       await tester.tap(find.text('Mostrar resultados'));
       await tester.pumpAndSettle();
-      expect(find.text('18 para caçar'), findsOneWidget);
+      expect(find.text('9 para caçar'), findsOneWidget);
       expect(find.byType(InputChip), findsNothing);
     });
   }

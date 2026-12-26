@@ -195,6 +195,14 @@ class _FlakyRepository implements PersonalDexRepository {
     if (linkFailure case final failure?) throw failure;
     return await inner.linkSpecimens(dexId, strict: strict, dryRun: dryRun);
   }
+
+  @override
+  Future<List<PendingDeposit>> fetchPendingDeposits(int dexId) =>
+      inner.fetchPendingDeposits(dexId);
+
+  @override
+  Future<List<PendingDeposit>> fetchDepositTargets(int specimenId) =>
+      inner.fetchDepositTargets(specimenId);
 }
 
 Future<void> openShinyDex(WidgetTester tester) async {

@@ -1218,11 +1218,70 @@ void main() {
         page: 1,
         pageSize: 100,
       );
-      // Formas múltiplas de 3 ficaram sem espécime no shiny dex.
-      expect(page.count, 19);
+      // Formas múltiplas de 3 ficaram sem espécime no shiny dex; 9 delas
+      // têm um shiny livre nos Espécimes e saem da lista (#475).
+      expect(page.count, 10);
       expect(page.results.first.slot.form!.name, 'venusaur');
       expect(page.results.first.reasons, [HuntReason.noShiny]);
+      expect(page.results.any((h) => h.pending), isFalse);
     });
+
+    test(
+      'caçados sem depósito (#475): fora por padrão, com a opção dentro',
+      () async {
+        final page = await backend.fetchHunts(
+          1,
+          const HuntQuery(withPending: true),
+          page: 1,
+          pageSize: 100,
+        );
+        expect(page.count, 19);
+        final pending = [
+          for (final h in page.results)
+            if (h.pending) h.slot.form!.name,
+        ];
+        expect(pending, hasLength(9));
+        expect(pending.first, 'charizard');
+        final list = await backend.fetchPendingDeposits(1);
+        expect([for (final p in list) p.slot.form!.name], pending);
+        expect(list.first.dexName, isNotEmpty);
+        expect(
+          backend.fetchPendingDeposits(99),
+          throwsA(isA<NotFoundFailure>()),
+        );
+      },
+    );
+
+    test(
+      'caçados sem depósito: um shiny por casa; o normal na casa conta',
+      () async {
+        final fake = FakeBackend()..addForm(id: 1, name: 'bulbasaur');
+        final dex = fake.addDex(name: 'Shiny', isShinyDex: true);
+        final other = fake.addDex(name: 'Outro', isShinyDex: true);
+        final plain = fake.addDex(name: 'Normal');
+        fake
+          ..addBox(dexId: dex, name: 'HOME 1', formIds: [1, 1])
+          ..addBox(dexId: other, name: 'Outro 1', formIds: [1])
+          ..addBox(dexId: plain, name: 'Normal 1', formIds: [1]);
+        // O normal na primeira casa; um shiny livre.
+        await fake.deposit(slotId: 1, specimenId: fake.addSpecimen(formId: 1));
+        final shiny = fake.addSpecimen(formId: 1, isShiny: true);
+        final pending = await fake.fetchPendingDeposits(dex);
+        expect(pending.single.slot.id, 1);
+        expect(pending.single.slot.specimen, isNotNull);
+        expect(pending.single.specimenId, shiny);
+        // Onde ele pode ir: a primeira casa que falta o shiny em cada
+        // shiny dex.
+        final targets = await fake.fetchDepositTargets(shiny);
+        expect([for (final t in targets) t.dexName], ['Shiny', 'Outro']);
+        expect(targets.first.slot.id, 1);
+        // Depositado, não é mais livre.
+        await fake.deposit(slotId: 1, specimenId: shiny);
+        expect(await fake.fetchDepositTargets(shiny), isEmpty);
+        expect(await fake.fetchPendingDeposits(dex), isEmpty);
+        expect(fake.fetchDepositTargets(999), throwsA(isA<NotFoundFailure>()));
+      },
+    );
 
     test('situação: faltando (vazio) e registrados (com espécime)', () async {
       const go = [HuntReason.noShiny, HuntReason.fromGo];
@@ -1233,7 +1292,7 @@ void main() {
       final registered = await names(
         const HuntQuery(reasons: go, situation: HuntSituation.registered),
       );
-      expect((missing.length, registered.length), (19, 6));
+      expect((missing.length, registered.length), (10, 6));
       expect({...missing, ...registered}, {...all});
     });
 
@@ -1603,20 +1662,11 @@ void main() {
     });
 
     test('paginação, dex normal e inexistente', () async {
-      final first = await backend.fetchHunts(
-        1,
-        const HuntQuery(),
-        page: 1,
-        pageSize: 10,
-      );
+      const query = HuntQuery(withPending: true);
+      final first = await backend.fetchHunts(1, query, page: 1, pageSize: 10);
       expect(first.results, hasLength(10));
       expect(first.hasNext, true);
-      final last = await backend.fetchHunts(
-        1,
-        const HuntQuery(),
-        page: 2,
-        pageSize: 10,
-      );
+      final last = await backend.fetchHunts(1, query, page: 2, pageSize: 10);
       expect(last.results, hasLength(9));
       expect(last.hasNext, false);
       expect(

@@ -124,6 +124,21 @@ final FutureProviderFamily<List<HuntBox>, HuntBoxesKey> huntBoxesProvider =
           .fetchHuntBoxes(key.dexId, key.query),
     );
 
+/// Os caçados sem depósito do dex (#475): o aviso da Faltam e a folha.
+final FutureProviderFamily<List<PendingDeposit>, int> pendingDepositsProvider =
+    FutureProvider.autoDispose.family<List<PendingDeposit>, int>(
+      (ref, dexId) =>
+          ref.watch(personalDexRepositoryProvider).fetchPendingDeposits(dexId),
+    );
+
+/// Onde depositar o shiny recém-registrado (#475), no "Encontrei!".
+final FutureProviderFamily<List<PendingDeposit>, int> depositTargetsProvider =
+    FutureProvider.autoDispose.family<List<PendingDeposit>, int>(
+      (ref, specimenId) => ref
+          .watch(personalDexRepositoryProvider)
+          .fetchDepositTargets(specimenId),
+    );
+
 typedef FormSlotsKey = ({int dexId, String formIds});
 
 /// Slots de um dex com estas formas (`formIds` da chave: ids por
@@ -244,6 +259,23 @@ class SlotActions {
     return updated;
   }
 
+  /// Deposita os caçados sem depósito [pending] (#475), um a um.
+  Future<void> depositPending(List<PendingDeposit> pending) async {
+    for (final p in pending) {
+      await deposit(p.slot, specimenId: p.specimenId);
+    }
+  }
+
+  /// Desfaz o depósito de [updated], que antes estava como [before]: o
+  /// normal que estava lá volta para a casa, ou ela fica vazia (#475).
+  Future<void> undoDeposit(Slot before, Slot updated) async {
+    if (before.specimen case final previous?) {
+      await deposit(before, specimenId: previous.id);
+    } else {
+      await withdraw(updated);
+    }
+  }
+
   /// Retira o specimen do slot sem apagá-lo: ele volta ao inventário,
   /// disponível, e o slot fica faltante. Desfazer = [deposit] de novo.
   Future<void> withdraw(Slot slot) async {
@@ -288,7 +320,10 @@ class SlotActions {
     ..invalidate(generationsProvider)
     ..invalidate(recentAdditionsProvider)
     ..invalidate(slotsProvider)
-    ..invalidate(huntPageProvider);
+    ..invalidate(huntPageProvider)
+    ..invalidate(huntBoxesProvider)
+    ..invalidate(pendingDepositsProvider)
+    ..invalidate(depositTargetsProvider);
 
   /// Liberta um specimen pelo id (inventário), esteja depositado ou não.
   Future<void> releaseSpecimen(int specimenId) async {
@@ -301,7 +336,11 @@ class SlotActions {
     // O inventário (outra aba, viva em segundo plano) mostra a situação.
     _ref
       ..invalidate(specimenPageProvider)
-      ..invalidate(dexListProvider);
+      ..invalidate(dexListProvider)
+      // Os caçados sem depósito (#475) mudam com qualquer depósito.
+      ..invalidate(pendingDepositsProvider)
+      ..invalidate(depositTargetsProvider)
+      ..invalidate(huntBoxesProvider);
     if (dexId == null) return;
     _ref
       // A lista de caçadas pode estar embaixo, na pilha de navegação.
