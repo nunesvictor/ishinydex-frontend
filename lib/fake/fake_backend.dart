@@ -2161,6 +2161,74 @@ class FakeBackend
     );
   }
 
+  /// Os shinies que não estão em nenhuma casa (#475), dos mais antigos
+  /// aos mais novos.
+  List<Specimen> _freeShinies() {
+    final taken = {
+      for (final slot in _slots.values)
+        if (slot.specimenId != null) slot.specimenId,
+    };
+    return [
+      for (final specimen in _specimens.values)
+        if (specimen.isShiny && !taken.contains(specimen.id)) specimen,
+    ]..sort((a, b) => a.id.compareTo(b.id));
+  }
+
+  /// A casa falta o shiny: vazia ou com o normal (#475).
+  bool _needsShiny(_SlotRecord slot) =>
+      slot.formId != null && !(_specimens[slot.specimenId]?.isShiny ?? false);
+
+  @override
+  Future<List<PendingDeposit>> fetchPendingDeposits(int dexId) async {
+    await _delay();
+    final dex = _dexes[dexId];
+    if (dex == null) throw const NotFoundFailure();
+    final free = _freeShinies();
+    final slots = [
+      for (final slot in _slots.values)
+        if (slot.dexId == dexId && _needsShiny(slot)) slot,
+    ]..sort(_slotOrder);
+    final pending = <PendingDeposit>[];
+    for (final slot in slots) {
+      final specimen = free.where((s) => s.form == slot.formId).firstOrNull;
+      if (specimen == null) continue;
+      // Um shiny vai para uma casa só.
+      free.remove(specimen);
+      pending.add((
+        slot: _toSlot(slot),
+        specimenId: specimen.id,
+        dexName: dex.name,
+      ));
+    }
+    return pending;
+  }
+
+  @override
+  Future<List<PendingDeposit>> fetchDepositTargets(int specimenId) async {
+    await _delay();
+    final specimen = _specimens[specimenId];
+    if (specimen == null) throw const NotFoundFailure();
+    if (!_freeShinies().any((s) => s.id == specimenId)) return const [];
+    final slots = [
+      for (final slot in _slots.values)
+        if (slot.formId == specimen.form &&
+            (_dexes[slot.dexId]?.isShinyDex ?? false) &&
+            _needsShiny(slot))
+          slot,
+    ]..sort(_slotOrder);
+    // Uma casa por dex: a primeira, na ordem das boxes.
+    final seen = <int?>{};
+    return [
+      for (final slot in slots)
+        if (seen.add(slot.dexId))
+          (
+            slot: _toSlot(slot),
+            specimenId: specimenId,
+            dexName: _dexes[slot.dexId]!.name,
+          ),
+    ];
+  }
+
   @override
   Future<List<HuntBox>> fetchHuntBoxes(int dexId, HuntQuery query) async {
     await _delay();
@@ -2212,6 +2280,7 @@ class FakeBackend
       for (final slot in _slots.values)
         if (slot.dexId == dexId && slot.formId != null) slot,
     ]..sort(_slotOrder);
+    final free = _freeShinies();
     return [
       for (final slot in slots)
         () {
@@ -2239,8 +2308,13 @@ class FakeBackend
                     : _huntableVersions(formId))
               if (unlocked(v) && !_allSpent(formId, v)) v,
           ];
+          final pending =
+              free.isNotEmpty &&
+              _needsShiny(slot) &&
+              free.any((s) => s.form == formId);
           final matches =
               selected.isNotEmpty &&
+              (query.withPending || !pending) &&
               (query.situation.param == null ||
                   query.situation.param == (slot.specimenId != null)) &&
               switch (query.shinyLocked) {
@@ -2282,6 +2356,7 @@ class FakeBackend
                       for (final v in versions)
                         if (catalog!.isUniqueEncounter(formId, v)) v,
                     ],
+                    pending: pending,
                   )
                 : null,
           );

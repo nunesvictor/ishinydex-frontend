@@ -89,12 +89,12 @@ void main() {
       await pumpFullApp(tester, size: size, language: AppLanguage.en);
       await _go(tester, Routes.hunts(dexId: 1));
       expect(find.text('Hunts'), findsWidgets);
-      expect(find.text('19 to hunt'), findsOneWidget);
+      expect(find.text('10 to hunt'), findsOneWidget);
       // Agrupado por box (#282), com o cabeçalho de cada uma.
       expect(find.text('Open box'), findsWidgets);
       expect(huntsTab('Active', '0'), findsOneWidget);
       // A aba com o mesmo total da lista (#277).
-      expect(huntsTab('Missing', '19'), findsOneWidget);
+      expect(huntsTab('Missing', '10'), findsOneWidget);
       expect(find.text('Status'), findsOneWidget);
       await tester.tap(find.byTooltip('Filters'));
       await tester.pumpAndSettle();
@@ -106,9 +106,10 @@ void main() {
       await pumpFullApp(tester, size: size);
       await _openHunts(tester);
 
-      // Semente: 19 formas sem espécime no shiny dex.
-      expect(find.text('19 para caçar'), findsOneWidget);
-      expect(huntsTab('Faltam', '19'), findsOneWidget);
+      // Semente: 19 formas sem espécime no shiny dex; 9 delas têm um shiny
+      // livre nos Espécimes e saem da lista (#475).
+      expect(find.text('10 para caçar'), findsOneWidget);
+      expect(huntsTab('Faltam', '10'), findsOneWidget);
       expect(find.text('Venusaur'), findsOneWidget);
       // Sem subtítulo (#282): o nº da dex, a posição e "Faltando" saíram; a
       // box vai para o cabeçalho.
@@ -126,7 +127,7 @@ void main() {
       }
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      expect(find.text('19 para caçar'), findsOneWidget);
+      expect(find.text('10 para caçar'), findsOneWidget);
     });
 
     testWidgets('filtros de escopo na folha ($px)', (tester) async {
@@ -160,9 +161,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // Sobrou fogo, gen I: Charizard (forma 6) está vazio.
-      expect(find.text('1 para caçar'), findsOneWidget);
-      expect(find.text('Charizard'), findsOneWidget);
+      // Sobrou fogo, gen I: Charizard (forma 6) está vazio, mas tem um shiny
+      // livre (#475): sai da lista e fica no aviso.
+      expect(find.text('Nada para caçar com estes filtros.'), findsOneWidget);
+      expect(find.textContaining('Charizard'), findsOneWidget);
 
       // "Limpar" zera o escopo; fechar sem aplicar não muda nada.
       await tester.tap(find.byTooltip('Filtros'));
@@ -171,7 +173,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Mostrar resultados'));
       await tester.pumpAndSettle();
-      expect(find.text('19 para caçar'), findsOneWidget);
+      expect(find.text('10 para caçar'), findsOneWidget);
       expect(find.byType(InputChip), findsNothing);
       await tester.tap(find.byTooltip('Filtros'));
       await tester.pumpAndSettle();
@@ -179,7 +181,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
-      expect(find.text('19 para caçar'), findsOneWidget);
+      expect(find.text('10 para caçar'), findsOneWidget);
     });
   }
 
@@ -188,9 +190,9 @@ void main() {
     await _openHunts(tester);
 
     await _tapReason(tester, 'Shiny do GO');
-    expect(find.text('25 para caçar'), findsOneWidget);
+    expect(find.text('16 para caçar'), findsOneWidget);
     // O número da aba acompanha os filtros (#277).
-    expect(huntsTab('Faltam', '25'), findsOneWidget);
+    expect(huntsTab('Faltam', '16'), findsOneWidget);
     expect(_chip('Motivos: sem shiny e shiny do GO'), findsOneWidget);
     await _tapReason(tester, 'Sem shiny');
     expect(find.text('6 para caçar'), findsOneWidget);
@@ -233,7 +235,7 @@ void main() {
     expect(find.text('20 para caçar'), findsOneWidget);
     await _tapReason(tester, 'Sem shiny');
     await _tapReason(tester, 'Pokébola fora de');
-    expect(find.text('19 para caçar'), findsOneWidget);
+    expect(find.text('10 para caçar'), findsOneWidget);
   });
 
   for (final size in [compactSize, expandedSize]) {
@@ -243,15 +245,15 @@ void main() {
       await pumpFullApp(tester, size: size);
       await _openHunts(tester);
       await _tapReason(tester, 'Shiny do GO');
-      expect(find.text('25 para caçar'), findsOneWidget);
+      expect(find.text('16 para caçar'), findsOneWidget);
 
       // Os 19 slots vazios e os 6 shinies do GO já registrados.
       await _pickSituation(tester, 'Situação', 'Faltando');
-      expect(find.text('19 para caçar'), findsOneWidget);
+      expect(find.text('10 para caçar'), findsOneWidget);
       await _pickSituation(tester, 'Situação: Faltando', 'Registrados');
       expect(find.text('6 para caçar'), findsOneWidget);
       await _pickSituation(tester, 'Situação: Registrados', 'Todos');
-      expect(find.text('25 para caçar'), findsOneWidget);
+      expect(find.text('16 para caçar'), findsOneWidget);
       expect(_chip('Situação'), findsOneWidget);
     });
   }
@@ -262,7 +264,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'venu');
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('19 para caçar'), findsOneWidget);
+    expect(find.text('10 para caçar'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.text('1 para caçar'), findsOneWidget);
@@ -272,7 +274,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
     await tester.pump();
-    expect(find.text('19 para caçar'), findsOneWidget);
+    expect(find.text('10 para caçar'), findsOneWidget);
   });
 
   testWidgets('shiny lock com cadeado; um dex normal não vale no Faltam', (

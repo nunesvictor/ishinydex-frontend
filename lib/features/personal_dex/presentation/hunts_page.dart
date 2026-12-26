@@ -21,6 +21,7 @@ import 'package:ishinydex/features/personal_dex/personal_dex_providers.dart';
 import 'package:ishinydex/features/personal_dex/presentation/dex_labels.dart';
 import 'package:ishinydex/features/personal_dex/presentation/dex_list_page.dart';
 import 'package:ishinydex/features/personal_dex/presentation/widgets/hunt_filters.dart';
+import 'package:ishinydex/features/personal_dex/presentation/widgets/pending_deposits.dart';
 import 'package:ishinydex/features/personal_dex/presentation/widgets/slot_tile.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/presentation/completed_hunts.dart';
@@ -669,7 +670,7 @@ class _Filters extends ConsumerWidget {
             : context.l10n.filterSituationValue(
                 context.l10n.huntSituation(query.situation),
               ),
-        selected: query.situation != HuntSituation.all,
+        selected: query.situation != HuntSituation.all || query.withPending,
         menuChildren: [
           MenuHeader(context.l10n.slotSituation),
           for (final situation in HuntSituation.values)
@@ -690,6 +691,18 @@ class _Filters extends ConsumerWidget {
                 },
               ),
             ),
+          // Os caçados sem depósito (#475): fora da lista por padrão.
+          const Divider(),
+          CheckboxMenuButton(
+            key: const ValueKey('pending-show'),
+            value: query.withPending,
+            closeOnActivate: false,
+            onChanged: (on) => onChanged(query.copyWith(withPending: on!)),
+            child: MenuOptionText(
+              context.l10n.pendingShow,
+              context.l10n.pendingShowHint,
+            ),
+          ),
         ],
       ),
       if (savesOf.isNotEmpty)
@@ -933,6 +946,8 @@ class HuntList extends ConsumerWidget {
     final link = query.shinyLocked == ShinyLockedFilter.without && open != null
         ? _ShowLocked(dexId: dexId, query: query, onTap: open)
         : null;
+    // Os caçados sem depósito (#475), fora da lista: o aviso para depositar.
+    final banner = query.withPending ? null : PendingBanner(dexId: dexId);
     Widget header(String? count) => Padding(
       padding: EdgeInsets.fromLTRB(16, 0, link == null ? 16 : 4, 4),
       child: Row(
@@ -951,6 +966,7 @@ class HuntList extends ConsumerWidget {
       AsyncData(value: final page) when page.count == 0 => Column(
         children: [
           if (link != null) header(null),
+          ?banner,
           Expanded(child: EmptyView(message: context.l10n.nothingToHunt)),
         ],
       ),
@@ -966,6 +982,7 @@ class HuntList extends ConsumerWidget {
               _gameNames(context.l10n, versions),
             ),
           }),
+          ?banner,
           Expanded(
             child: switch (ref.watch(boxes)) {
               AsyncData(value: final list) => RefreshIndicator.adaptive(
@@ -1329,7 +1346,12 @@ class HuntTile extends ConsumerWidget {
     };
     final home = hunt.versions.isEmpty || locked ? null : _homeTag(ref);
     final games = hunt.versions.isEmpty || locked ? null : _games(context, ref);
-    final action = locked ? null : _huntAction(context, ref, form);
+    final dexId = hunt.slot.personalDex;
+    final action = locked
+        ? null
+        : hunt.pending && dexId != null
+        ? PendingDepositButton(dexId: dexId, slot: hunt.slot)
+        : _huntAction(context, ref, form);
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= wideFrom;
@@ -1347,6 +1369,7 @@ class HuntTile extends ConsumerWidget {
                   ShinyCompareButton(form: form, size: wide ? 40 : 48),
                   if (wide) ...[
                     Expanded(child: title),
+                    if (hunt.pending) const PendingTag(),
                     ?rule,
                     ?games,
                     ?home,
@@ -1357,6 +1380,7 @@ class HuntTile extends ConsumerWidget {
                         spacing: 6,
                         children: [
                           title,
+                          if (hunt.pending) const PendingTag(),
                           ?rule,
                           // Num celular estreito, a etiqueta desce em vez de
                           // transbordar.

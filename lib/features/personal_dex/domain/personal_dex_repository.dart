@@ -111,4 +111,12 @@ abstract interface class PersonalDexRepository {
   /// As boxes com itens na lista de caçadas (#282), na mesma ordem: a
   /// contagem de cada uma e o mapa dos slots, para os cabeçalhos.
   Future<List<HuntBox>> fetchHuntBoxes(int dexId, HuntQuery query);
+
+  /// Os caçados sem depósito do dex [dexId] (#475), na ordem das boxes:
+  /// cada casa que falta o shiny com um shiny livre da forma.
+  Future<List<PendingDeposit>> fetchPendingDeposits(int dexId);
+
+  /// Onde depositar o shiny livre [specimenId] (#475): em cada shiny dex,
+  /// a primeira casa da forma dele que falta o shiny.
+  Future<List<PendingDeposit>> fetchDepositTargets(int specimenId);
 }
