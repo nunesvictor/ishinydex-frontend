@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ishinydex/core/widgets/mark_icons.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
 import 'package:ishinydex/features/catalog/domain/catalog.dart';
 import 'package:ishinydex/features/shiny_hunts/data/hunt_cooldown_storage.dart';
@@ -461,6 +462,22 @@ void main() {
       await tap(tester, find.byKey(const ValueKey('focus-sprite')));
       expect(find.text('Shiny'), findsOne);
 
+      // Sem objetivo, o ⓘ vai na linha do nome (#486).
+      expect(find.byKey(const ValueKey('hunt-goal')), findsNothing);
+      expect(
+        tester.getCenter(find.byKey(const ValueKey('hunt-focus-info'))).dy,
+        closeTo(
+          tester
+              .getCenter(
+                find.descendant(
+                  of: find.byKey(const ValueKey('hunt-focus-details')),
+                  matching: find.byType(ShinyIcon),
+                ),
+              )
+              .dy,
+          1,
+        ),
+      );
       await tap(tester, find.byKey(const ValueKey('hunt-focus-details')));
       expect(sheet(), findsOne);
       // As odds completas: a linha da cadeia e a barra.
@@ -506,6 +523,11 @@ void main() {
       await tester.pumpAndSettle();
       await tap(tester, find.byKey(const ValueKey('hunt-open-focus')));
       expect(find.byKey(const ValueKey('hunt-goal')), findsOne);
+      // Com o objetivo, o ⓘ fecha a linha dele (#486).
+      expect(
+        tester.getCenter(find.byKey(const ValueKey('hunt-focus-info'))).dy,
+        tester.getCenter(find.byKey(const ValueKey('hunt-goal'))).dy,
+      );
       // Sem encontros, a linha das odds não tem múltiplo.
       expect(find.textContaining('×'), findsNothing);
       await close(tester);
