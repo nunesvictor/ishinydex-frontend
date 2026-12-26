@@ -747,67 +747,73 @@ class _HuntCardState extends ConsumerState<HuntCard>
     );
   }
 
-  /// O nome e o objetivo, pequenos: tocar abre os detalhes (#478).
-  Widget _focusName(ThemeData theme, ShinyHunt hunt, {bool start = false}) =>
-      InkWell(
-        key: const ValueKey('hunt-focus-details'),
-        borderRadius: BorderRadius.circular(8),
-        onTap: () => unawaited(showHuntDetails(context, hunt)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: Column(
-            crossAxisAlignment: start
-                ? CrossAxisAlignment.start
-                : CrossAxisAlignment.center,
-            spacing: 2,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6,
-                children: [
-                  Flexible(
-                    child: Text(
-                      hunt.formRef?.displayName ?? '',
-                      style: theme.textTheme.titleMedium,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+  /// O nome e o objetivo, pequenos: tocar abre os detalhes (#478). O ⓘ
+  /// fecha o objetivo; sem ele, vai na linha do nome, para não ficar sozinho
+  /// numa linha (#486).
+  Widget _focusName(ThemeData theme, ShinyHunt hunt, {bool start = false}) {
+    final info = Icon(
+      Icons.info_outline,
+      key: const ValueKey('hunt-focus-info'),
+      size: 16,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final goal = hunt.goalRef;
+    return InkWell(
+      key: const ValueKey('hunt-focus-details'),
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => unawaited(showHuntDetails(context, hunt)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Column(
+          crossAxisAlignment: start
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
+          spacing: 2,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                Flexible(
+                  child: Text(
+                    hunt.formRef?.displayName ?? '',
+                    style: theme.textTheme.titleMedium,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const ShinyIcon(size: 14),
-                ],
-              ),
+                ),
+                const ShinyIcon(size: 14),
+                if (goal == null) info,
+              ],
+            ),
+            if (goal != null)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 2,
                 children: [
-                  if (hunt.goalRef case final goal?) ...[
-                    Icon(
-                      Icons.subdirectory_arrow_right,
-                      size: 16,
-                      color: theme.colorScheme.primary,
-                    ),
-                    Flexible(
-                      child: Text(
-                        context.l10n.huntGoal(goal.displayName),
-                        key: const ValueKey('hunt-goal'),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                  ],
                   Icon(
-                    Icons.info_outline,
+                    Icons.subdirectory_arrow_right,
                     size: 16,
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: theme.colorScheme.primary,
                   ),
+                  Flexible(
+                    child: Text(
+                      context.l10n.huntGoal(goal.displayName),
+                      key: const ValueKey('hunt-goal'),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  info,
                 ],
               ),
-            ],
-          ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 
   /// O nome e o jogo abrem o modo foco (#465); no próprio modo foco e na
   /// caçada pausada, não.
