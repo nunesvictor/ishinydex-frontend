@@ -1205,5 +1205,6 @@
   "pendingShowHint": "O shiny já está nos Espécimes, mas não numa box",
   "pendingDeposited": "{count, plural, =1{Depositado} other{{count} depositados}}",
   "depositNowTitle": "Depositar agora?",
-  "depositedTitle": "Depositado"
+  "depositedTitle": "Depositado",
+  "huntCooldownShort": "Trava o +1 por 0,5 s"
 }

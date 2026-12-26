@@ -112,6 +112,10 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
     final cooldown = ref.watch(huntCooldownProvider);
     return PopupMenuButton<String>(
       tooltip: l10n.moreActions,
+      // O tom mais claro das superfícies (#483): no tema escuro, o Material 3
+      // marca a altura do menu pela cor, e o tom padrão é o mesmo do quadro
+      // do sprite, que fica atrás dele.
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       onSelected: (action) => switch (action) {
         'found' => unawaited(finishHunt(context, hunt)),
         'details' => unawaited(showHuntDetails(context, hunt)),
@@ -143,14 +147,22 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
         ),
         PopupMenuItem(
           value: 'cooldown',
-          // O toque é do item do menu (fecha e troca); a chave só mostra.
-          child: IgnorePointer(
-            child: SwitchListTile(
-              key: const ValueKey('hunt-cooldown-switch'),
-              value: cooldown,
-              onChanged: (_) {},
+          // Como os outros itens (#483): o ícone na mesma coluna e uma linha
+          // de explicação; o aviso dos dois aparelhos fica na dica. O toque é
+          // do item do menu (fecha e troca); a chave só mostra.
+          child: Tooltip(
+            message: l10n.huntCooldownHint,
+            child: ListTile(
+              leading: const Icon(Icons.timer_outlined),
               title: Text(l10n.huntCooldown),
-              subtitle: Text(l10n.huntCooldownHint),
+              subtitle: Text(l10n.huntCooldownShort),
+              trailing: IgnorePointer(
+                child: Switch(
+                  key: const ValueKey('hunt-cooldown-switch'),
+                  value: cooldown,
+                  onChanged: (_) {},
+                ),
+              ),
             ),
           ),
         ),

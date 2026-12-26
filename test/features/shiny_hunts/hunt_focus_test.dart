@@ -535,18 +535,34 @@ void main() {
       expect((await hunt(h.id)).count, 12);
 
       await tap(tester, find.byTooltip('Mais ações'));
+      // Uma linha no item; o aviso dos dois aparelhos fica na dica (#483).
+      expect(find.text('Trava o +1 por 0,5 s'), findsOne);
       expect(
-        find.text(
+        find.byTooltip(
           'Bloqueia o +1 por 0,5 s depois de cada toque. '
           'Desligue ao caçar em dois aparelhos.',
         ),
         findsOne,
       );
+      expect(find.byIcon(Icons.timer_outlined), findsOne);
+      // O menu destoa do quadro do sprite no tema escuro.
+      final menu = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.text('Trava o +1 por 0,5 s'),
+              matching: find.byType(Material),
+            )
+            .last,
+      );
+      expect(
+        menu.color,
+        Theme.of(tester.element(find.text('Trava o +1 por 0,5 s')))
+            .colorScheme
+            .surfaceContainerHighest,
+      );
       // A chave só mostra: quem troca é o item do menu.
       tester
-          .widget<SwitchListTile>(
-            find.byKey(const ValueKey('hunt-cooldown-switch')),
-          )
+          .widget<Switch>(find.byKey(const ValueKey('hunt-cooldown-switch')))
           .onChanged!(true);
       expect(await storage.read(), isFalse);
       await tap(tester, find.text('Intervalo no +1'));
