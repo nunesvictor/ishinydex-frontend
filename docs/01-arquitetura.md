@@ -422,7 +422,11 @@ durante a caçada:
 - o contador e os botões embaixo, como na v3.
 
 O menu ••• sai do cartão e vai para a barra (Encontrei!, Detalhes, Intervalo
-no +1, Editar, Pausar). O sprite fica com a altura que sobra da tela
+no +1, Editar, Pausar). O menu usa o `surfaceContainerHighest` (#483): no
+tema escuro, o Material 3 marca a altura pela cor, e o tom padrão do menu é o
+mesmo do quadro do sprite, que fica atrás dele. O item do intervalo segue a
+coluna de ícones dos outros, com uma linha de explicação e a chave à
+direita; o aviso dos dois aparelhos fica na dica. O sprite fica com a altura que sobra da tela
 (`_spriteSize`, na página). Deitado, é a mesma tela, rolando: um layout
 próprio (#474) foi tentado e deixado de lado.
 

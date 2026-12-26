@@ -1504,5 +1504,7 @@
   "depositNowTitle": "Deposit now?",
   "@depositNowTitle": {"description": "A oferta no Encontrei! (#475)."},
   "depositedTitle": "Deposited",
-  "@depositedTitle": {"description": "Depois de depositar no Encontrei! (#475)."}
+  "@depositedTitle": {"description": "Depois de depositar no Encontrei! (#475)."},
+  "huntCooldownShort": "Locks +1 for 0.5 s",
+  "@huntCooldownShort": {"description": "A linha do item Intervalo no +1, no menu do modo foco (#483)."}
 }
