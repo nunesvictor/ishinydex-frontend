@@ -947,7 +947,9 @@ class HuntList extends ConsumerWidget {
         ? _ShowLocked(dexId: dexId, query: query, onTap: open)
         : null;
     // Os caçados sem depósito (#475), fora da lista: o aviso para depositar.
-    final banner = query.withPending ? null : PendingBanner(dexId: dexId);
+    final banner = query.withPending
+        ? null
+        : PendingBanner(dexId: dexId, query: query);
     Widget header(String? count) => Padding(
       padding: EdgeInsets.fromLTRB(16, 0, link == null ? 16 : 4, 4),
       child: Row(
@@ -1229,6 +1231,7 @@ class _HuntItem extends ConsumerWidget {
             null => null,
           },
           onShowActive: onShowActive,
+          query: query,
         ),
       // A lista encolheu entre páginas (ex.: depositou um shiny).
       AsyncData() => const SizedBox.shrink(),
@@ -1300,10 +1303,14 @@ class HuntTile extends ConsumerWidget {
     required this.onTap,
     this.onTapGames,
     this.onShowActive,
+    this.query = const HuntQuery(),
     super.key,
   });
 
   final Hunt hunt;
+
+  /// Os filtros da lista: o Depositar acha o shiny livre com eles (#488).
+  final HuntQuery query;
   final VoidCallback onTap;
 
   /// Tocar nos ícones de jogo; `null` = eles fazem parte do item.
@@ -1350,7 +1357,7 @@ class HuntTile extends ConsumerWidget {
     final action = locked
         ? null
         : hunt.pending && dexId != null
-        ? PendingDepositButton(dexId: dexId, slot: hunt.slot)
+        ? PendingDepositButton(dexId: dexId, slot: hunt.slot, query: query)
         : _huntAction(context, ref, form);
     return LayoutBuilder(
       builder: (context, constraints) {

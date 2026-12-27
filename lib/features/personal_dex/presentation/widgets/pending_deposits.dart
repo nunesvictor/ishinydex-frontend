@@ -15,6 +15,15 @@ import 'package:material_ui/material_ui.dart';
 /// folha para depositá-los, o botão do item (com a opção ligada) e a oferta
 /// no "Encontrei!".
 
+/// O aviso de troca, pelo que está na casa (#488): o normal ou o shiny
+/// volta aos Espécimes; casa vazia, nada.
+String? pendingReplaceNote(BuildContext context, Slot slot) =>
+    switch (slot.specimen) {
+      null => null,
+      SpecimenSummary(isShiny: true) => context.l10n.pendingReplacesShiny,
+      _ => context.l10n.pendingReplaces,
+    };
+
 /// Onde fica a casa: "HOME 3 · linha 2, coluna 4".
 String pendingPlace(BuildContext context, Slot slot) =>
     context.l10n.slotPosition(slot.box.name, slot.row + 1, slot.col + 1);
@@ -51,14 +60,23 @@ Future<bool> _run(
 /// O aviso no topo da Faltam: quantos esperam depósito, quais e o botão
 /// que abre a folha. Sem nenhum, nada.
 class PendingBanner extends ConsumerWidget {
-  const PendingBanner({required this.dexId, super.key});
+  const PendingBanner({
+    required this.dexId,
+    this.query = const HuntQuery(),
+    super.key,
+  });
 
   final int dexId;
+
+  /// Os motivos da Faltam: dizem o que um shiny livre resolve (#488).
+  final HuntQuery query;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pending =
-        ref.watch(pendingDepositsProvider(dexId)).value ??
+        ref
+            .watch(pendingDepositsProvider((dexId: dexId, query: query)))
+            .value ??
         const <PendingDeposit>[];
     if (pending.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
@@ -99,7 +117,7 @@ class PendingBanner extends ConsumerWidget {
               ),
               FilledButton(
                 onPressed: () =>
-                    unawaited(showPendingDepositsSheet(context, dexId)),
+                    unawaited(showPendingDepositsSheet(context, dexId, query)),
                 child: Text(context.l10n.depositAction),
               ),
             ],
@@ -140,26 +158,36 @@ class _Sprites extends StatelessWidget {
 
 /// A folha "Esperando depósito": cada caçado, a casa de destino e o botão;
 /// embaixo, "Depositar os N".
-Future<void> showPendingDepositsSheet(BuildContext context, int dexId) =>
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (_) => PendingDepositsSheet(dexId: dexId),
-    );
+Future<void> showPendingDepositsSheet(
+  BuildContext context,
+  int dexId, [
+  HuntQuery query = const HuntQuery(),
+]) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  useSafeArea: true,
+  isScrollControlled: true,
+  builder: (_) => PendingDepositsSheet(dexId: dexId, query: query),
+);
 
 class PendingDepositsSheet extends ConsumerWidget {
-  const PendingDepositsSheet({required this.dexId, super.key});
+  const PendingDepositsSheet({
+    required this.dexId,
+    this.query = const HuntQuery(),
+    super.key,
+  });
 
   final int dexId;
+  final HuntQuery query;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final pending =
-        ref.watch(pendingDepositsProvider(dexId)).value ??
+        ref
+            .watch(pendingDepositsProvider((dexId: dexId, query: query)))
+            .value ??
         const <PendingDeposit>[];
     return SingleChildScrollView(
       key: const ValueKey('pending-sheet'),
@@ -200,9 +228,10 @@ class PendingDepositsSheet extends ConsumerWidget {
                           pendingPlace(context, p.slot),
                           style: theme.textTheme.bodySmall,
                         ),
-                        if (p.slot.specimen != null)
+                        if (pendingReplaceNote(context, p.slot)
+                            case final note?)
                           Text(
-                            l10n.pendingReplaces,
+                            note,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.tertiary,
                             ),
@@ -240,16 +269,23 @@ class PendingDepositButton extends ConsumerWidget {
   const PendingDepositButton({
     required this.dexId,
     required this.slot,
+    this.query = const HuntQuery(),
     super.key,
   });
 
   final int dexId;
+  final HuntQuery query;
   final Slot slot;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pending =
-        (ref.watch(pendingDepositsProvider(dexId)).value ?? const [])
+        (ref
+                    .watch(
+                      pendingDepositsProvider((dexId: dexId, query: query)),
+                    )
+                    .value ??
+                const [])
             .where((p) => p.slot.id == slot.id)
             .firstOrNull;
     return OutlinedButton(
@@ -422,10 +458,7 @@ class _HuntDepositOfferState extends ConsumerState<HuntDepositOffer> {
                 children: [
                   Text(l10n.depositNowTitle, style: theme.textTheme.titleSmall),
                   if (targets.length == 1)
-                    _Place(
-                      text: where(picked),
-                      replaces: picked.slot.specimen != null,
-                    )
+                    _Place(text: where(picked), slot: picked.slot)
                   else
                     RadioGroup<int>(
                       groupValue: picked.slot.personalDex,
@@ -441,10 +474,7 @@ class _HuntDepositOfferState extends ConsumerState<HuntDepositOffer> {
                               contentPadding: EdgeInsets.zero,
                               dense: true,
                               title: Text(t.dexName),
-                              subtitle: _Place(
-                                text: where(t),
-                                replaces: t.slot.specimen != null,
-                              ),
+                              subtitle: _Place(text: where(t), slot: t.slot),
                             ),
                         ],
                       ),
@@ -465,12 +495,13 @@ class _HuntDepositOfferState extends ConsumerState<HuntDepositOffer> {
   }
 }
 
-/// A casa e, se ela tem o normal, o aviso de que ele volta aos Espécimes.
+/// A casa e, se ela está ocupada, o aviso de que o que está lá volta aos
+/// Espécimes.
 class _Place extends StatelessWidget {
-  const _Place({required this.text, required this.replaces});
+  const _Place({required this.text, required this.slot});
 
   final String text;
-  final bool replaces;
+  final Slot slot;
 
   @override
   Widget build(BuildContext context) {
@@ -479,9 +510,9 @@ class _Place extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(text, style: theme.textTheme.bodySmall),
-        if (replaces)
+        if (pendingReplaceNote(context, slot) case final note?)
           Text(
-            context.l10n.pendingReplaces,
+            note,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.tertiary,
             ),

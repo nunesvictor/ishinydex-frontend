@@ -1206,5 +1206,6 @@
   "pendingDeposited": "{count, plural, =1{Depositado} other{{count} depositados}}",
   "depositNowTitle": "Depositar agora?",
   "depositedTitle": "Depositado",
-  "huntCooldownShort": "Trava o +1 por 0,5 s"
+  "huntCooldownShort": "Trava o +1 por 0,5 s",
+  "pendingReplacesShiny": "Troca o shiny que está lá; ele volta aos Espécimes"
 }

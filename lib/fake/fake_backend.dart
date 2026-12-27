@@ -2178,19 +2178,59 @@ class FakeBackend
   bool _needsShiny(_SlotRecord slot) =>
       slot.formId != null && !(_specimens[slot.specimenId]?.isShiny ?? false);
 
+  /// Os motivos marcados em [query] que a casa teria com [specimen] nela.
+  List<HuntReason> _selectedWith(
+    _SlotRecord slot,
+    Specimen? specimen,
+    HuntQuery query,
+  ) => [
+    for (final r in _reasonsWith(slot, specimen, query.acceptedBalls))
+      if (query.reasons.contains(r)) r,
+  ];
+
+  /// O shiny livre de [free] que melhor serve na casa (#475, #488): o que
+  /// resolve algum motivo marcado sem criar outro (tirar o "sem shiny"
+  /// sempre vale), e deixa menos motivos; no empate, o mais antigo. Com os
+  /// motivos que sobram. Casa sem motivo não pede nada: os shinies
+  /// repetidos dos Espécimes não ficam esperando depósito.
+  ({Specimen specimen, List<HuntReason> left})? _bestFree(
+    _SlotRecord slot,
+    Iterable<Specimen> free,
+    HuntQuery query,
+  ) {
+    final current = _specimens[slot.specimenId];
+    final before = _selectedWith(slot, current, query);
+    if (before.isEmpty) return null;
+    ({Specimen specimen, List<HuntReason> left})? best;
+    for (final specimen in free) {
+      if (specimen.form != slot.formId) continue;
+      final after = _selectedWith(slot, specimen, query);
+      final better = before.contains(HuntReason.noShiny)
+          ? !after.contains(HuntReason.noShiny)
+          : after.length < before.length && after.every(before.contains);
+      if (better && (best == null || after.length < best.left.length)) {
+        best = (specimen: specimen, left: after);
+      }
+    }
+    return best;
+  }
+
   @override
-  Future<List<PendingDeposit>> fetchPendingDeposits(int dexId) async {
+  Future<List<PendingDeposit>> fetchPendingDeposits(
+    int dexId, [
+    HuntQuery query = const HuntQuery(),
+  ]) async {
     await _delay();
     final dex = _dexes[dexId];
     if (dex == null) throw const NotFoundFailure();
     final free = _freeShinies();
     final slots = [
       for (final slot in _slots.values)
-        if (slot.dexId == dexId && _needsShiny(slot)) slot,
+        if (slot.dexId == dexId && slot.formId != null) slot,
     ]..sort(_slotOrder);
     final pending = <PendingDeposit>[];
     for (final slot in slots) {
-      final specimen = free.where((s) => s.form == slot.formId).firstOrNull;
+      final specimen = _bestFree(slot, free, query)?.specimen;
       if (specimen == null) continue;
       // Um shiny vai para uma casa só.
       free.remove(specimen);
@@ -2209,14 +2249,21 @@ class FakeBackend
     final specimen = _specimens[specimenId];
     if (specimen == null) throw const NotFoundFailure();
     if (!_freeShinies().any((s) => s.id == specimenId)) return const [];
-    final slots = [
-      for (final slot in _slots.values)
-        if (slot.formId == specimen.form &&
-            (_dexes[slot.dexId]?.isShinyDex ?? false) &&
-            _needsShiny(slot))
-          slot,
-    ]..sort(_slotOrder);
-    // Uma casa por dex: a primeira, na ordem das boxes.
+    // Qualquer casa da forma, até a completa (#488): trocar por um shiny
+    // melhor (alfa, stats, marca) também vale. As que faltam o shiny vêm
+    // antes.
+    final slots =
+        [
+          for (final slot in _slots.values)
+            if (slot.formId == specimen.form &&
+                (_dexes[slot.dexId]?.isShinyDex ?? false))
+              slot,
+        ]..sort(
+          (a, b) => _needsShiny(a) == _needsShiny(b)
+              ? _slotOrder(a, b)
+              : (_needsShiny(a) ? -1 : 1),
+        );
+    // Uma casa por dex: a primeira que falta o shiny, ou a primeira.
     final seen = <int?>{};
     return [
       for (final slot in slots)
@@ -2308,13 +2355,13 @@ class FakeBackend
                     : _huntableVersions(formId))
               if (unlocked(v) && !_allSpent(formId, v)) v,
           ];
-          final pending =
-              free.isNotEmpty &&
-              _needsShiny(slot) &&
-              free.any((s) => s.form == formId);
+          final best = free.isEmpty ? null : _bestFree(slot, free, query);
+          final pending = best != null;
+          // Sai da lista só quando o depósito resolve tudo (#488); se sobra
+          // um motivo, fica, com a marca e o Depositar.
           final matches =
               selected.isNotEmpty &&
-              (query.withPending || !pending) &&
+              (query.withPending || !pending || best.left.isNotEmpty) &&
               (query.situation.param == null ||
                   query.situation.param == (slot.specimenId != null)) &&
               switch (query.shinyLocked) {
@@ -2394,9 +2441,19 @@ class FakeBackend
   /// Motivos de caçada do slot; `pokeball` só com bolas aceitas, e bola não
   /// informada não conta; `noAlpha` quando a forma pode ser alfa e o slot
   /// não tem um shiny alfa.
-  List<HuntReason> _huntReasons(_SlotRecord slot, List<String> acceptedBalls) {
-    final id = slot.specimenId;
-    final specimen = id == null ? null : _specimens[id];
+  List<HuntReason> _huntReasons(_SlotRecord slot, List<String> acceptedBalls) =>
+      _reasonsWith(
+        slot,
+        slot.specimenId == null ? null : _specimens[slot.specimenId],
+        acceptedBalls,
+      );
+
+  /// Os motivos do slot se [specimen] estivesse nele (#488).
+  List<HuntReason> _reasonsWith(
+    _SlotRecord slot,
+    Specimen? specimen,
+    List<String> acceptedBalls,
+  ) {
     final noAlpha = [
       // Sem shiny alfa (#348): um alfa que não é shiny também não serve.
       if (_alphaVersions(slot.formId!).isNotEmpty &&

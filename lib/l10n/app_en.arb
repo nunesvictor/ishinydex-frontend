@@ -1506,5 +1506,7 @@
   "depositedTitle": "Deposited",
   "@depositedTitle": {"description": "Depois de depositar no Encontrei! (#475)."},
   "huntCooldownShort": "Locks +1 for 0.5 s",
-  "@huntCooldownShort": {"description": "A linha do item Intervalo no +1, no menu do modo foco (#483)."}
+  "@huntCooldownShort": {"description": "A linha do item Intervalo no +1, no menu do modo foco (#483)."},
+  "pendingReplacesShiny": "Swaps out the shiny there; it goes back to Specimens",
+  "@pendingReplacesShiny": {"description": "A casa já tem um shiny: trocar por outro (#488)."}
 }

@@ -195,6 +195,41 @@ void main() {
     expect(find.text('Esperando depósito'), findsOneWidget);
   });
 
+  testWidgets('a folha: troca o shiny do GO (#488)', (tester) async {
+    final fake = _Failing()..addForm(id: 1, name: 'wailmer');
+    final dex = fake.addDex(name: 'Shiny', isShinyDex: true);
+    fake.addBox(dexId: dex, name: 'HOME 1', formIds: [1]);
+    await fake.deposit(
+      slotId: 1,
+      specimenId: fake.addSpecimen(formId: 1, isShiny: true, isFromGo: true),
+    );
+    fake.addSpecimen(formId: 1, isShiny: true);
+    const query = HuntQuery(reasons: [HuntReason.noShiny, HuntReason.fromGo]);
+    await pumpWidgetApp(
+      tester,
+      Scaffold(
+        body: Column(
+          children: [
+            PendingBanner(dexId: dex, query: query),
+            const Expanded(child: SizedBox()),
+          ],
+        ),
+      ),
+      overrides: [fakeBackendProvider.overrideWithValue(fake)],
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1 esperando depósito'), findsOneWidget);
+    await tester.tap(_depositIn(_banner()));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Troca o shiny que está lá; ele volta aos Espécimes'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Depositar').last);
+    await tester.pumpAndSettle();
+    expect((await fake.fetchSlot(1)).specimen?.isFromGo, isFalse);
+  });
+
   group('no Encontrei!', () {
     Future<void> pump(
       WidgetTester tester,

@@ -124,11 +124,17 @@ final FutureProviderFamily<List<HuntBox>, HuntBoxesKey> huntBoxesProvider =
           .fetchHuntBoxes(key.dexId, key.query),
     );
 
-/// Os caçados sem depósito do dex (#475): o aviso da Faltam e a folha.
-final FutureProviderFamily<List<PendingDeposit>, int> pendingDepositsProvider =
-    FutureProvider.autoDispose.family<List<PendingDeposit>, int>(
-      (ref, dexId) =>
-          ref.watch(personalDexRepositoryProvider).fetchPendingDeposits(dexId),
+typedef PendingKey = ({int dexId, HuntQuery query});
+
+/// Os caçados sem depósito do dex (#475), com os motivos da Faltam (#488):
+/// o aviso, a folha e o botão do item.
+
+final FutureProviderFamily<List<PendingDeposit>, PendingKey>
+pendingDepositsProvider = FutureProvider.autoDispose
+    .family<List<PendingDeposit>, PendingKey>(
+      (ref, key) => ref
+          .watch(personalDexRepositoryProvider)
+          .fetchPendingDeposits(key.dexId, key.query),
     );
 
 /// Onde depositar o shiny recém-registrado (#475), no "Encontrei!".
