@@ -1253,6 +1253,84 @@ void main() {
     );
 
     test(
+      'casa ocupada (#488): o shiny do GO, a bola e a casa completa',
+      () async {
+        final fake = FakeBackend()
+          ..addForm(id: 1, name: 'wailmer')
+          ..addForm(id: 2, name: 'ponyta')
+          ..addForm(id: 3, name: 'eevee');
+        final dex = fake.addDex(name: 'Shiny', isShinyDex: true);
+        fake.addBox(dexId: dex, name: 'HOME 1', formIds: [1, 2, 3]);
+        // Wailmer: o shiny do GO na casa e um shiny de Ultra Moon livre.
+        await fake.deposit(
+          slotId: 1,
+          specimenId: fake.addSpecimen(
+            formId: 1,
+            isShiny: true,
+            isFromGo: true,
+          ),
+        );
+        final wailmer = fake.addSpecimen(formId: 1, isShiny: true);
+        // Ponyta: casa vazia; o shiny livre está fora das bolas aceitas.
+        fake.addSpecimen(formId: 2, isShiny: true, pokeball: 'great-ball');
+        // Eevee: casa completa e um shiny repetido.
+        await fake.deposit(
+          slotId: 3,
+          specimenId: fake.addSpecimen(formId: 3, isShiny: true),
+        );
+        final extra = fake.addSpecimen(formId: 3, isShiny: true);
+        // Um shiny do GO livre não melhora a casa com o do GO.
+        fake.addSpecimen(formId: 1, isShiny: true, isFromGo: true);
+
+        const go = HuntQuery(reasons: [HuntReason.noShiny, HuntReason.fromGo]);
+        final pending = await fake.fetchPendingDeposits(dex, go);
+        expect([for (final p in pending) p.slot.id], [1, 2]);
+        expect(pending.first.specimenId, wailmer);
+        // Os dois resolvem tudo e saem da lista.
+        expect(
+          (await fake.fetchHunts(dex, go, page: 1, pageSize: 10)).count,
+          0,
+        );
+
+        // Com a bola: a Ponyta fica na lista, marcada, porque sobra o motivo.
+        const ball = HuntQuery(
+          reasons: [HuntReason.noShiny, HuntReason.fromGo, HuntReason.pokeball],
+          acceptedBalls: ['poke-ball'],
+        );
+        final hunts = (await fake.fetchHunts(
+          dex,
+          ball,
+          page: 1,
+          pageSize: 10,
+        )).results;
+        expect([for (final h in hunts) (h.slot.id, h.pending)], [(2, true)]);
+        expect(await fake.fetchPendingDeposits(dex, ball), hasLength(2));
+
+        // Só o "sem shiny": a casa com o do GO está completa, sem pendência.
+        expect(
+          [for (final p in await fake.fetchPendingDeposits(dex)) p.slot.id],
+          [2],
+        );
+
+        // No Encontrei!, a casa completa também serve, para trocar.
+        var targets = await fake.fetchDepositTargets(extra);
+        expect(targets.single.slot.id, 3);
+        expect(targets.single.slot.specimen?.isShiny, isTrue);
+
+        // A casa que falta o shiny vem antes da completa.
+        final other = fake.addDex(name: 'Outro', isShinyDex: true);
+        fake.addBox(dexId: other, name: 'Outro 1', formIds: [3, 3]);
+        // A box tem 30 casas: as do outro dex começam na 31.
+        await fake.deposit(
+          slotId: 31,
+          specimenId: fake.addSpecimen(formId: 3, isShiny: true),
+        );
+        targets = await fake.fetchDepositTargets(extra);
+        expect([for (final t in targets) t.slot.id], [32, 3]);
+      },
+    );
+
+    test(
       'caçados sem depósito: um shiny por casa; o normal na casa conta',
       () async {
         final fake = FakeBackend()..addForm(id: 1, name: 'bulbasaur');

@@ -197,8 +197,10 @@ class _FlakyRepository implements PersonalDexRepository {
   }
 
   @override
-  Future<List<PendingDeposit>> fetchPendingDeposits(int dexId) =>
-      inner.fetchPendingDeposits(dexId);
+  Future<List<PendingDeposit>> fetchPendingDeposits(
+    int dexId, [
+    HuntQuery query = const HuntQuery(),
+  ]) => inner.fetchPendingDeposits(dexId, query);
 
   @override
   Future<List<PendingDeposit>> fetchDepositTargets(int specimenId) =>

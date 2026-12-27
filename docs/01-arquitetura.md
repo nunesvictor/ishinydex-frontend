@@ -526,10 +526,16 @@ O Faltam lista o que ainda falta caçar no dex, na ordem das boxes. Dois grupos 
   menu Situação, põe essas casas de volta na lista com a marca "Caçado ·
   falta depositar" e o botão Depositar no lugar do de caçar (`Hunt.pending`).
   O backend local decide: `fetchPendingDeposits` casa cada casa com o shiny
-  livre mais antigo da forma, um shiny para uma casa só. No "Encontrei!", a
+  livre da forma que melhor serve, um shiny para uma casa só. Desde a
+  #488, conta também a casa ocupada: o shiny livre espera depósito quando
+  resolve algum motivo marcado sem criar outro (o shiny do GO, a bola fora
+  das aceitas, o alfa). Se o depósito resolve tudo, a casa sai da lista;
+  se sobra um motivo, ela fica, com a marca e o Depositar. Casa sem
+  motivo não entra, para os shinies repetidos não ficarem pendentes. No "Encontrei!", a
   folha "Shiny registrado!" pergunta "Depositar agora?"
-  (`HuntDepositOffer`, com as casas de `fetchDepositTargets`: a primeira que
-  falta o shiny em cada shiny dex). Com dois dex, vem marcado o da aba
+  (`HuntDepositOffer`, com as casas de `fetchDepositTargets`: em cada shiny
+  dex, a primeira que falta o shiny ou, sem ela, a primeira da forma, para
+  trocar por um shiny melhor, #488). Com dois dex, vem marcado o da aba
   Caçadas. Depois de depositar, "Desfazer" devolve o normal que estava na
   casa, ou a deixa vazia.
 

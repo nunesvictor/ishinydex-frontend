@@ -113,10 +113,15 @@ abstract interface class PersonalDexRepository {
   Future<List<HuntBox>> fetchHuntBoxes(int dexId, HuntQuery query);
 
   /// Os caçados sem depósito do dex [dexId] (#475), na ordem das boxes:
-  /// cada casa que falta o shiny com um shiny livre da forma.
-  Future<List<PendingDeposit>> fetchPendingDeposits(int dexId);
+  /// cada casa com um motivo marcado em [query] que um shiny livre da forma
+  /// resolve sem criar outro (#488).
+  Future<List<PendingDeposit>> fetchPendingDeposits(
+    int dexId, [
+    HuntQuery query = const HuntQuery(),
+  ]);
 
   /// Onde depositar o shiny livre [specimenId] (#475): em cada shiny dex,
-  /// a primeira casa da forma dele que falta o shiny.
+  /// a primeira casa da forma dele que falta o shiny ou, sem ela, a
+  /// primeira da forma, para trocar (#488).
   Future<List<PendingDeposit>> fetchDepositTargets(int specimenId);
 }
