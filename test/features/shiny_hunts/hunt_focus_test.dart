@@ -366,6 +366,19 @@ void main() {
     await tester.pumpAndSettle();
     expect((await hunt(h.id)).count, 2000);
     expect(find.text('2.000'), findsOne);
+
+    // O ✓ da barra do teclado do iPhone só fecha o teclado: a edição
+    // termina quando a tela volta ao tamanho (#492).
+    await tap(tester, count);
+    await tester.enterText(count, '2100');
+    addTearDown(tester.view.resetViewInsets);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pump();
+    expect(tester.widget<TextField>(count).focusNode?.hasFocus, isTrue);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(count).focusNode?.hasFocus, isFalse);
+    expect((await hunt(h.id)).count, 2100);
     // O Quebrou da linha das odds zera a cadeia.
     await tap(tester, find.text('Quebrou'));
     expect((await hunt(h.id)).chain, 0);

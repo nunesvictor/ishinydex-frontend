@@ -160,7 +160,7 @@ class HuntCard extends ConsumerStatefulWidget {
 }
 
 class _HuntCardState extends ConsumerState<HuntCard>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   Timer? _tick;
 
   /// O intervalo no +1 do modo foco (#473): corre depois de cada toque, com
@@ -184,6 +184,36 @@ class _HuntCardState extends ConsumerState<HuntCard>
   late final _countFocus = FocusNode()..addListener(_onCountFocus);
   bool _cancelled = false;
 
+  /// A altura útil da tela quando a edição começou e se o teclado já
+  /// apareceu nela (#492).
+  double? _roomAtFocus;
+  bool _keyboardSeen = false;
+
+  /// O ✓ da barra do teclado do iPhone (PWA) fecha o teclado, mas o motor
+  /// web às vezes devolve o foco ao campo, que fica em edição sem teclado
+  /// (#492). Por isso a altura útil da janela é observada durante a edição:
+  /// se o teclado apareceu (a altura caiu) e sumiu (voltou), a edição
+  /// termina como no "OK", gravando o número. A janela, e não o
+  /// MediaQuery, porque o Scaffold tira o teclado do MediaQuery do corpo.
+  double _room() {
+    final view = View.of(context);
+    return (view.physicalSize.height - view.viewInsets.bottom) /
+        view.devicePixelRatio;
+  }
+
+  @override
+  void didChangeMetrics() {
+    if (!_countFocus.hasFocus) return;
+    final room = _room();
+    final start = _roomAtFocus ??= room;
+    if (room < start - 100) {
+      _keyboardSeen = true;
+    } else if (_keyboardSeen && room > start - 50) {
+      _keyboardSeen = false;
+      _countFocus.unfocus();
+    }
+  }
+
   /// A gravação do valor digitado, enquanto não chega a caçada nova: o +1
   /// tocado logo depois espera por ela e soma em cima.
   Future<ShinyHunt>? _committing;
@@ -196,6 +226,7 @@ class _HuntCardState extends ConsumerState<HuntCard>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _syncTick();
   }
 
@@ -225,6 +256,7 @@ class _HuntCardState extends ConsumerState<HuntCard>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tick?.cancel();
     _cool.dispose();
     _repeat?.cancel();
@@ -289,8 +321,11 @@ class _HuntCardState extends ConsumerState<HuntCard>
   /// Perdeu: grava o que foi digitado, salvo com Esc, vazio ou igual.
   void _onCountFocus() {
     final hunt = widget.hunt;
+    _keyboardSeen = false;
+    _roomAtFocus = null;
     if (_countFocus.hasFocus) {
       _cancelled = false;
+      _roomAtFocus = _room();
       final text = '${hunt.count}';
       _count.value = TextEditingValue(
         text: text,
