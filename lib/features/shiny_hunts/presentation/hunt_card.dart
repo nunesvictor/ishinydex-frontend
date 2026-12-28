@@ -388,7 +388,12 @@ class _HuntCardState extends ConsumerState<HuntCard>
           bindings: {
             const SingleActivator(LogicalKeyboardKey.escape): _cancelCount,
           },
-          child: _countInput(style, enabled: enabled, editing: editing),
+          child: _countInput(
+            style,
+            enabled: enabled,
+            editing: editing,
+            big: big,
+          ),
         ),
         if (!editing)
           Positioned.fill(
@@ -407,11 +412,14 @@ class _HuntCardState extends ConsumerState<HuntCard>
     );
   }
 
-  /// O campo da contagem (#281).
+  /// O campo da contagem (#281). No modo foco ([big]), sem a unidade no
+  /// fim: ela já está embaixo do número, e no tamanho dele quebrava a linha
+  /// e empurrava os botões para fora da tela (#490).
   Widget _countInput(
     TextStyle? style, {
     required bool enabled,
     required bool editing,
+    bool big = false,
   }) {
     return TextField(
       key: const ValueKey('hunt-count'),
@@ -429,7 +437,9 @@ class _HuntCardState extends ConsumerState<HuntCard>
       decoration: InputDecoration(
         isDense: true,
         border: editing ? const UnderlineInputBorder() : InputBorder.none,
-        suffixText: editing ? context.l10n.huntUnit(widget.hunt.unit) : null,
+        suffixText: editing && !big
+            ? context.l10n.huntUnit(widget.hunt.unit)
+            : null,
       ),
     );
   }

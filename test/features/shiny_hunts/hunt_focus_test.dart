@@ -357,6 +357,10 @@ void main() {
     // Tocar no número abre a digitação, como no cartão.
     final count = find.byKey(const ValueKey('hunt-count'));
     await tap(tester, count);
+    // Sem a unidade no fim do campo: ela já está embaixo, e no tamanho do
+    // número escondia os botões (#490).
+    expect(tester.widget<TextField>(count).decoration?.suffixText, isNull);
+    expect(find.byTooltip('Menos um (segure para repetir)'), findsOne);
     await tester.enterText(count, '2000');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
