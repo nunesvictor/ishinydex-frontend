@@ -236,6 +236,8 @@ caminho pela plataforma (`kIsWeb`):
 | Compartilhar o card | Web Share | folha do iOS, pelo `share_plus` (#428); no iPad, com a origem do balão |
 | Login do Dropbox | volta para a página | colar o código (#420) |
 | Tela acesa no modo foco | Screen Wake Lock API (ou um vídeo mudo, onde ela não existe), pelo `wakelock_plus` (#465); o selo "Tela acesa" só aparece se o navegador atendeu | `wakelock_plus` (#465) |
+| Atalhos, Siri e Botão de Ação | não há | ações do app Atalhos, pelo App Intents (#494) |
+| Ações rápidas no ícone | não há | "Continuar caçada", "Encontrei!" e "Caçadas" (#498) |
 
 **Catálogo embarcado (#440).** O build do `.ipa` (no repositório
 `ishinydex`) copia para `assets/catalog/` o `catalog.json` e o arquivo dos
@@ -251,6 +253,53 @@ versão nova do app, como já acontecia: o catálogo só muda numa release.
 
 As escolhas de links e compartilhamento ficam em
 [external_actions.dart](../lib/core/platform/external_actions.dart).
+
+### Atalhos, Siri e ações rápidas (#494, #498)
+
+O app oferece ao iOS quatro ações (App Intents): "+1 na caçada", "Tirar 1 da
+caçada", "Ver a contagem da caçada" e "Abrir a caçada no modo foco". Elas
+aparecem sozinhas no app Atalhos, e daí vão para o Botão de Ação, o toque
+duplo nas costas (Acessibilidade › Toque › Tocar Atrás) ou uma automação. A
+Siri entende "Mais um no iShinyDex" e "Contagem no iShinyDex" sem configurar
+nada. Nenhuma delas precisa da conta paga da Apple.
+
+**O +1 roda sem abrir o app**, e aí o Flutter não está rodando. Por isso o
+trabalho fica dividido:
+
+1. O Dart manda ao lado nativo uma cópia do que ele precisa (a
+   `ShortcutsSnapshot`): as caçadas ativas que contam encontros, a do +1, o
+   intervalo no +1 (#473), a vibração e os textos já no idioma do app. Manda
+   de novo sempre que algo disso muda (`ShortcutsLifecycle`, em
+   `features/shortcuts`).
+2. O Swift (`ios/Runner/ShortcutsBridge.swift`) guarda a cópia no
+   `UserDefaults`, soma nela, responde à Siri com a contagem nova e anota o
+   que somou em cada caçada.
+3. Quando o app abre, volta para a frente ou recebe o aviso `changed` (o
+   atalho rodou com o app aberto), o Dart pega as anotações (`take`) e aplica
+   cada uma pelo `ShinyHuntActions.add`. As odds, a cadeia e o sync seguem
+   como num +1 da tela.
+
+Até o app abrir, o que um atalho contou fica só na cópia do lado nativo: não
+entra no arquivo de dados nem no sync. Uma caçada que deixou de estar ativa
+nesse meio tempo (terminou noutro aparelho) perde essa contagem.
+
+A caçada do +1 é a escolhida em **Ajustes › Atalhos e Siri** ou, por padrão,
+**a última usada neste aparelho**: a do último +1 ou −1, ou a última aberta
+no modo foco (`lastHuntProvider`). Ela fica no `shared_preferences`, fora dos
+dados, como o intervalo no +1. No app Atalhos, cada ação também aceita uma
+caçada escolhida.
+
+**Ações rápidas do ícone.** O Swift monta as ações a cada cópia nova:
+"Continuar caçada" (com a contagem), "Encontrei!" e "Caçadas". O toque
+chega pela cena, num `FlutterSceneLifeCycleDelegate` registrado pelo
+registrar do plugin. Ele recebe tanto a abertura do app (o Flutter reentrega
+a conexão da cena a quem se registra depois) quanto o app em segundo plano.
+O Swift anota o destino (`focus:<id>`, `found:<id>` ou `hunts`), e o Dart o
+abre por cima da aba Caçadas.
+
+Os títulos das ações e as frases da Siri estão em inglês no Swift, com as
+traduções em `ios/Runner/pt-BR.lproj` (`Localizable.strings` e
+`AppShortcuts.strings`).
 
 ## Ícone do app
 
