@@ -13,15 +13,21 @@ import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
 import 'package:ishinydex/features/specimens/presentation/specimen_labels.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Abre o modo foco da caçada [hunt] (#465).
-Future<void> openHuntFocus(BuildContext context, ShinyHunt hunt) =>
-    // Pelo navegador de cima: cobre o app inteiro, sem a barra de navegação.
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => HuntFocusPage(huntId: hunt.id),
-      ),
-    );
+/// Abre o modo foco da caçada [hunt] (#465); ela vira a última usada
+/// (#494).
+Future<void> openHuntFocus(BuildContext context, ShinyHunt hunt) {
+  ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(lastHuntProvider.notifier).mark(hunt.id);
+  // Pelo navegador de cima: cobre o app inteiro, sem a barra de navegação.
+  return Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => HuntFocusPage(huntId: hunt.id),
+    ),
+  );
+}
 
 /// O modo foco (#465): só a caçada, no cartão de sempre com mais espaço,
 /// a tela acesa enquanto ele está aberto e o ritmo da sessão.

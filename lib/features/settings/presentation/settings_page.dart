@@ -8,6 +8,7 @@ import 'package:ishinydex/core/responsive/breakpoints.dart';
 import 'package:ishinydex/core/router/app_router.dart';
 import 'package:ishinydex/core/theme/app_theme_mode.dart';
 import 'package:ishinydex/features/local/presentation/local_data_tiles.dart';
+import 'package:ishinydex/features/shortcuts/shortcuts_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -51,6 +52,14 @@ class SettingsPage extends ConsumerWidget {
               ),
             ),
           ),
+          if (ref.watch(nativeShortcutsProvider).available)
+            ListTile(
+              leading: const Icon(Icons.bolt_outlined),
+              title: Text(l10n.settingsShortcuts),
+              subtitle: Text(l10n.settingsShortcutsSubtitle),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.go(Routes.shortcuts),
+            ),
           const LanguageTile(),
           const ThemeModeTile(),
           const Divider(),

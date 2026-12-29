@@ -1,0 +1,139 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ishinydex/core/l10n/l10n.dart';
+import 'package:ishinydex/core/network/app_failure.dart';
+import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
+import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
+import 'package:ishinydex/features/shortcuts/data/native_shortcuts.dart';
+import 'package:ishinydex/features/shortcuts/data/shortcuts_storage.dart';
+import 'package:ishinydex/features/shortcuts/domain/shortcuts.dart';
+import 'package:ishinydex/features/specimens/presentation/specimen_labels.dart';
+
+/// O lado nativo: o canal no app do iPhone; fora dele, nenhum.
+final nativeShortcutsProvider = Provider<NativeShortcuts>(
+  (ref) => nativeShortcutsFor(web: kIsWeb, platform: defaultTargetPlatform),
+);
+
+NativeShortcuts nativeShortcutsFor({
+  required bool web,
+  required TargetPlatform platform,
+}) => !web && platform == TargetPlatform.iOS
+    ? ChannelNativeShortcuts()
+    : const NoNativeShortcuts();
+
+final shortcutsStorageProvider = Provider<ShortcutsStorage>(
+  (ref) => const PrefsShortcutsStorage(),
+);
+
+/// Ajustes → Atalhos e Siri: o padrão até a escolha guardada chegar.
+final shortcutsSettingsProvider =
+    NotifierProvider<ShortcutsSettingsNotifier, ShortcutsSettings>(
+      ShortcutsSettingsNotifier.new,
+    );
+
+class ShortcutsSettingsNotifier extends Notifier<ShortcutsSettings> {
+  var _chosen = false;
+
+  @override
+  ShortcutsSettings build() {
+    unawaited(
+      ref.read(shortcutsStorageProvider).read().then((saved) {
+        if (!_chosen) state = saved;
+      }),
+    );
+    return defaultShortcutsSettings;
+  }
+
+  /// A caçada do +1; `null` = a última usada.
+  Future<void> setFixedHunt(int? huntId) =>
+      _save((fixedHunt: huntId, vibrate: state.vibrate));
+
+  Future<void> setVibrate({required bool on}) =>
+      _save((fixedHunt: state.fixedHunt, vibrate: on));
+
+  Future<void> _save(ShortcutsSettings settings) async {
+    _chosen = true;
+    state = settings;
+    await ref.read(shortcutsStorageProvider).write(settings);
+  }
+}
+
+/// As caçadas que os Atalhos alcançam: as ativas que contam (as de horas
+/// usam o cronômetro, sem +1).
+List<ShinyHunt> shortcutHunts(List<ShinyHunt> hunts) => [
+  for (final h in hunts)
+    if (!h.paused && !h.timed) h,
+];
+
+/// A cópia para o lado nativo, com os textos no idioma [l10n].
+ShortcutsSnapshot shortcutsSnapshot({
+  required List<ShinyHunt> hunts,
+  required ShortcutsSettings settings,
+  required int? lastHunt,
+  required bool cooldown,
+  required AppLocalizations l10n,
+}) {
+  final listed = [
+    for (final h in shortcutHunts(hunts))
+      (
+        id: h.id,
+        name: h.formRef?.displayName ?? 'Pokémon',
+        count: h.count,
+        unit: l10n.huntUnit(h.unit),
+      ),
+  ];
+  return ShortcutsSnapshot(
+    locale: l10n.localeName,
+    hunts: listed,
+    defaultHunt: defaultShortcutHunt(
+      listed,
+      fixed: settings.fixedHunt,
+      last: lastHunt,
+    ),
+    cooldown: cooldown ? HuntCooldown.duration : Duration.zero,
+    vibrate: settings.vibrate,
+    texts: (
+      counted: l10n.shortcutCounted('{name}', '{count}', '{unit}'),
+      noHunt: l10n.shortcutsNoHunt,
+      wait: l10n.shortcutWait,
+      continueHunt: l10n.shortcutContinue,
+      found: l10n.huntFound,
+      hunts: l10n.huntsTitle,
+    ),
+  );
+}
+
+final shortcutsControllerProvider = Provider<ShortcutsController>(
+  ShortcutsController.new,
+);
+
+/// Aplica o que o lado nativo fez com o app fechado.
+class ShortcutsController {
+  ShortcutsController(this._ref);
+
+  final Ref _ref;
+
+  /// Os +1 e −1 entram pelo caminho de sempre (odds, cadeia, última
+  /// usada); devolve o que abrir. Caçada que não está mais ativa (terminou
+  /// noutro aparelho, por exemplo) perde o que foi contado nela.
+  Future<ShortcutLaunch?> drain() async {
+    final native = _ref.read(nativeShortcutsProvider);
+    final pending = await native.take();
+    if (pending.deltas.isNotEmpty) {
+      final hunts = shortcutHunts(await _ref.read(shinyHuntsProvider.future));
+      final actions = _ref.read(shinyHuntActionsProvider);
+      for (final MapEntry(key: id, value: delta) in pending.deltas.entries) {
+        final hunt = hunts.where((h) => h.id == id).firstOrNull;
+        if (hunt == null || delta == 0) continue;
+        try {
+          await actions.add(hunt, delta);
+        } on AppFailure {
+          // Não há a quem mostrar: o app pode nem estar na tela.
+        }
+      }
+    }
+    return pending.launch;
+  }
+}
