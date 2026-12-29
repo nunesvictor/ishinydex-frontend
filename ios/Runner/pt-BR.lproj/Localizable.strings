@@ -1,0 +1,8 @@
+/* Os Atalhos do iShinyDex (#494): as chaves são o texto em inglês. */
+"Hunt" = "Caçada";
+"Add one to hunt" = "+1 na caçada";
+"Remove one from hunt" = "Tirar 1 da caçada";
+"Hunt count" = "Ver a contagem da caçada";
+"Open hunt in focus mode" = "Abrir a caçada no modo foco";
+"Adds one encounter without opening the app. Without a hunt, the one chosen in the app." = "Soma um encontro sem abrir o app. Sem caçada, a escolhida no app.";
+"Open iShinyDex once first." = "Abra o iShinyDex uma vez antes.";

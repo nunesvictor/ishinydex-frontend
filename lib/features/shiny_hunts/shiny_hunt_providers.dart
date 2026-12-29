@@ -9,6 +9,7 @@ import 'package:ishinydex/core/clock.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
 import 'package:ishinydex/features/personal_dex/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/data/hunt_cooldown_storage.dart';
+import 'package:ishinydex/features/shiny_hunts/data/last_hunt_storage.dart';
 import 'package:ishinydex/features/shiny_hunts/data/sprite_source.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/shiny_hunt_repository.dart';
@@ -107,16 +108,18 @@ class ShinyHuntActions {
   HuntOdds? _odds(ShinyHunt hunt) => _ref.read(huntOddsProvider)(hunt);
 
   /// +1/−1 (ou o que andou segurando): com odds, cada encontro entra na
-  /// chance acumulada e na cadeia.
-  Future<ShinyHunt> add(ShinyHunt hunt, int delta) =>
-      save(switch (_odds(hunt)) {
-        (:final rule, :final hasCharm) => hunt.advanced(
-          rule,
-          delta,
-          hasCharm: hasCharm,
-        ),
-        null => hunt.copyWith(count: max(0, hunt.count + delta)),
-      });
+  /// chance acumulada e na cadeia. A caçada vira a última usada (#494).
+  Future<ShinyHunt> add(ShinyHunt hunt, int delta) {
+    _ref.read(lastHuntProvider.notifier).mark(hunt.id);
+    return save(switch (_odds(hunt)) {
+      (:final rule, :final hasCharm) => hunt.advanced(
+        rule,
+        delta,
+        hasCharm: hasCharm,
+      ),
+      null => hunt.copyWith(count: max(0, hunt.count + delta)),
+    });
+  }
 
   /// A contagem digitada.
   Future<ShinyHunt> setCount(ShinyHunt hunt, int count) =>
@@ -210,5 +213,36 @@ class HuntCooldown extends Notifier<bool> {
     _chosen = true;
     state = !state;
     await ref.read(huntCooldownStorageProvider).write(on: state);
+  }
+}
+
+final lastHuntStorageProvider = Provider<LastHuntStorage>(
+  (ref) => const PrefsLastHuntStorage(),
+);
+
+/// A última caçada usada neste aparelho (#494): a do último +1 ou −1, ou a
+/// última aberta no modo foco. É ela que recebe o +1 dos Atalhos, e a ação
+/// rápida "Continuar caçada" abre. `null` até a guardada chegar, ou nunca
+/// usada.
+final lastHuntProvider = NotifierProvider<LastHunt, int?>(LastHunt.new);
+
+class LastHunt extends Notifier<int?> {
+  var _marked = false;
+
+  @override
+  int? build() {
+    unawaited(
+      ref.read(lastHuntStorageProvider).read().then((id) {
+        if (!_marked) state = id;
+      }),
+    );
+    return null;
+  }
+
+  void mark(int huntId) {
+    _marked = true;
+    if (state == huntId) return;
+    state = huntId;
+    unawaited(ref.read(lastHuntStorageProvider).write(huntId));
   }
 }

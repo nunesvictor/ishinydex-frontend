@@ -12,5 +12,9 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    // Os Atalhos e as ações rápidas (#494, #498): ShortcutsBridge.swift.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ShortcutsBridge") {
+      ShortcutsBridge.register(with: registrar)
+    }
   }
 }

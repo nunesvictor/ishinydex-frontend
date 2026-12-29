@@ -12,6 +12,7 @@ import 'package:ishinydex/features/pokedex/presentation/pokedex_species_page.dar
 import 'package:ishinydex/features/settings/presentation/about_page.dart';
 import 'package:ishinydex/features/settings/presentation/settings_page.dart';
 import 'package:ishinydex/features/shiny_locks/presentation/shiny_locks_page.dart';
+import 'package:ishinydex/features/shortcuts/presentation/shortcuts_settings_page.dart';
 import 'package:ishinydex/features/specimens/presentation/away_page.dart';
 import 'package:ishinydex/features/specimens/presentation/saves_page.dart';
 import 'package:ishinydex/features/specimens/presentation/specimen_detail.dart';
@@ -31,6 +32,9 @@ abstract final class Routes {
 
   /// Ajustes → Meus saves.
   static const saves = '$settings/saves';
+
+  /// Ajustes → Atalhos e Siri (#494), só no app do iPhone.
+  static const shortcuts = '$settings/shortcuts';
 
   /// Ajustes → Shiny locks.
   static const shinyLocks = '$settings/shiny-locks';
@@ -274,6 +278,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'about',
                     builder: (context, state) => const AboutPage(),
+                  ),
+                  GoRoute(
+                    path: 'shortcuts',
+                    builder: (context, state) => const ShortcutsSettingsPage(),
                   ),
                   GoRoute(
                     path: 'sync',

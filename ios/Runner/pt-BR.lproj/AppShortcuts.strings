@@ -1,0 +1,4 @@
+/* As frases da Siri (#494): as chaves são as frases em inglês. */
+"Add one in ${applicationName}" = "Mais um no ${applicationName}";
+"Count one in ${applicationName}" = "Somar um no ${applicationName}";
+"Hunt count in ${applicationName}" = "Contagem no ${applicationName}";
