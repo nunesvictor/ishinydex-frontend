@@ -262,7 +262,7 @@ struct HuntEntity: AppEntity {
   let id: Int
   let name: String
 
-  var displayRepresentation: DisplayRepresentation { "\(name)" }
+  var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
 }
 
 @available(iOS 16.0, *)

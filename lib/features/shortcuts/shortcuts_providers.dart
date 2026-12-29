@@ -67,6 +67,10 @@ List<ShinyHunt> shortcutHunts(List<ShinyHunt> hunts) => [
     if (!h.paused && !h.timed) h,
 ];
 
+/// O nome da caçada nos Atalhos: o da forma.
+String shortcutHuntName(ShinyHunt hunt) =>
+    hunt.formRef?.displayName ?? 'Pokémon';
+
 /// A cópia para o lado nativo, com os textos no idioma [l10n].
 ShortcutsSnapshot shortcutsSnapshot({
   required List<ShinyHunt> hunts,
@@ -79,7 +83,7 @@ ShortcutsSnapshot shortcutsSnapshot({
     for (final h in shortcutHunts(hunts))
       (
         id: h.id,
-        name: h.formRef?.displayName ?? 'Pokémon',
+        name: shortcutHuntName(h),
         count: h.count,
         unit: l10n.huntUnit(h.unit),
       ),

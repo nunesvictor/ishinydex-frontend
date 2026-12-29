@@ -25,12 +25,7 @@ class ShortcutsSettingsPage extends ConsumerWidget {
     );
     final listed = [
       for (final h in hunts)
-        (
-          id: h.id,
-          name: h.formRef?.displayName ?? 'Pokémon',
-          count: 0,
-          unit: '',
-        ),
+        (id: h.id, name: shortcutHuntName(h), count: 0, unit: ''),
     ];
     final last = defaultShortcutHunt(
       listed,
