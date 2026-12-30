@@ -238,6 +238,8 @@ caminho pela plataforma (`kIsWeb`):
 | Tela acesa no modo foco | Screen Wake Lock API (ou um vídeo mudo, onde ela não existe), pelo `wakelock_plus` (#465); o selo "Tela acesa" só aparece se o navegador atendeu | `wakelock_plus` (#465) |
 | Atalhos, Siri e Botão de Ação | não há | ações do app Atalhos, pelo App Intents (#494) |
 | Ações rápidas no ícone | não há | "Continuar caçada", "Encontrei!" e "Caçadas" (#498) |
+| Exportar dados | baixa o arquivo | grava na pasta do app (no app Arquivos), com "Compartilhar" no aviso (#499) |
+| Importar tocando no arquivo | não há | "Abrir com" o iShinyDex, com a mesma confirmação de Ajustes (#499) |
 
 **Catálogo embarcado (#440).** O build do `.ipa` (no repositório
 `ishinydex`) copia para `assets/catalog/` o `catalog.json` e o arquivo dos
@@ -300,6 +302,15 @@ abre por cima da aba Caçadas.
 Os títulos das ações e as frases da Siri estão em inglês no Swift, com as
 traduções em `ios/Runner/pt-BR.lproj` (`Localizable.strings` e
 `AppShortcuts.strings`).
+
+### "Abrir com" e a pasta no app Arquivos (#499)
+- **`Info.plist`:**
+  - `CFBundleDocumentTypes` com `public.json` põe o iShinyDex na lista do "Abrir com" e da folha de compartilhar, para qualquer arquivo JSON. O `LSHandlerRank` é `Alternate`: o app aparece na lista, mas não vira o padrão para abrir JSON.
+  - `UIFileSharingEnabled` e `LSSupportsOpeningDocumentsInPlace` mostram a pasta Documents do app no app Arquivos, em "No meu iPhone › iShinyDex".
+- **Exportar:** no app do iPhone, o arquivo vai para essa pasta (`AppFolder`, pelo `path_provider`). O aviso tem "Compartilhar", que abre a folha do iOS. Na web, continua baixando.
+- **Abrir:** o arquivo chega ao Swift (`FilesBridge.swift`, pela cena: `openURLContexts`, ou as opções da conexão com o app fechado). O Swift lê o arquivo e o guarda até o Flutter pedir, pelo canal `ishinydex/files`.
+- No Flutter, o `OpenedFilesLifecycle` (em `features/local`) pega o arquivo ao abrir, ao voltar ao app e no aviso do Swift. Ele mostra a mesma confirmação de Ajustes › Importar dados (`confirmImport`). Um arquivo que não é do iShinyDex mostra o erro de sempre.
+- Os arquivos novos do Swift entram no projeto do Xcode pelo `xcodeproj` (Ruby): `ruby -e 'require "xcodeproj"; …'`. Assim não é preciso editar o `project.pbxproj` à mão, e dá para fazer isso sem um Mac.
 
 ## Ícone do app
 

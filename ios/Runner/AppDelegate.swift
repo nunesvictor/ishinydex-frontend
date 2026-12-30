@@ -16,5 +16,9 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ShortcutsBridge") {
       ShortcutsBridge.register(with: registrar)
     }
+    // O "Abrir com" (#499): FilesBridge.swift.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FilesBridge") {
+      FilesBridge.register(with: registrar)
+    }
   }
 }

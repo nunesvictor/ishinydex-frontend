@@ -1,11 +1,13 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ishinydex/core/network/app_failure.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
+import 'package:ishinydex/features/local/data/app_folder.dart';
 import 'package:ishinydex/features/local/data/data_file_io.dart';
 import 'package:ishinydex/features/local/data/local_store.dart';
+import 'package:ishinydex/features/local/data/opened_files.dart';
 import 'package:ishinydex/features/local/domain/data_merge.dart';
 import 'package:ishinydex/features/personal_dex/personal_dex_providers.dart';
 import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
@@ -19,6 +21,20 @@ final localDataProvider = Provider<LocalData?>((ref) => null);
 final dataFileIoProvider = Provider<DataFileIo>(
   (ref) => FilePickerDataFileIo(),
 );
+
+/// A pasta do app no app Arquivos (#499).
+final appFolderProvider = Provider<AppFolder>(
+  (ref) => AppFolder.of(web: kIsWeb, platform: defaultTargetPlatform),
+);
+
+/// Os arquivos abertos com o app pelo "Abrir com" (#499).
+final openedFilesProvider = Provider<OpenedFiles>(
+  (ref) => openedFilesFor(web: kIsWeb, platform: defaultTargetPlatform),
+);
+
+/// O arquivo exportado; `kept`: gravado na pasta do app (#499), e não
+/// baixado ou passado à folha de compartilhar.
+typedef ExportedFile = ({String name, Uint8List bytes, bool kept});
 
 /// Resumo de um arquivo de dados, mostrado antes de importar.
 typedef DataFileSummary = ({
@@ -131,11 +147,17 @@ class LocalDataActions {
 
   LocalData get _data => _ref.read(localDataProvider)!;
 
-  /// Baixa o arquivo; devolve o nome dele.
-  Future<String> export() async {
+  /// No app do iPhone, grava o arquivo na pasta do app (#499); nos outros,
+  /// baixa. Devolve o arquivo, para compartilhar depois.
+  Future<ExportedFile> export() async {
     final file = _data.export();
-    await _ref.read(dataFileIoProvider).save(file.name, file.bytes);
-    return file.name;
+    final folder = _ref.read(appFolderProvider);
+    if (folder.available) {
+      await folder.keep(file.name, file.bytes);
+    } else {
+      await _ref.read(dataFileIoProvider).save(file.name, file.bytes);
+    }
+    return (name: file.name, bytes: file.bytes, kept: folder.available);
   }
 
   /// Escolhe e valida um arquivo ([DataFailure] se não servir);
@@ -144,6 +166,14 @@ class LocalDataActions {
     final picked = await _ref.read(dataFileIoProvider).pick();
     if (picked == null) return null;
     return (name: picked.name, file: LocalData.read(picked.bytes));
+  }
+
+  /// O arquivo aberto pelo "Abrir com" (#499), validado ([DataFailure] se
+  /// não servir); `null` se não chegou nenhum.
+  Future<({String name, Map<String, dynamic> file})?> takeOpened() async {
+    final opened = await _ref.read(openedFilesProvider).take();
+    if (opened == null) return null;
+    return (name: opened.name, file: LocalData.read(opened.bytes));
   }
 
   /// Importa e recarrega tudo que a tela mostra ([notify]: ver
