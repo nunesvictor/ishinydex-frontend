@@ -187,6 +187,7 @@ void main() {
       final taken = await none.take();
       expect(taken.deltas, isEmpty);
       expect(taken.launch, isNull);
+      expect(taken.taps, isEmpty);
       expect(await none.changes.isEmpty, isTrue);
     });
 
@@ -200,6 +201,12 @@ void main() {
         Object? taken = {
           'deltas': {'3': 2, 'x': 1, '4': 'y'},
           'launch': 'focus:3',
+          // Cada toque com o horário (#508); o malformado fica de fora.
+          'taps': [
+            [3, 1767096000.5, 1],
+            [3, 1767096060, 1],
+            ['x', 1, 1],
+          ],
         };
         messenger.setMockMethodCallHandler(channel, (call) async {
           calls.add(call);
@@ -216,10 +223,23 @@ void main() {
         final first = await native.take();
         expect(first.deltas, {3: 2});
         expect(first.launch, const OpenHuntFocus(3));
+        expect(first.taps, [
+          (
+            hunt: 3,
+            at: DateTime.fromMillisecondsSinceEpoch(1767096000500),
+            delta: 1,
+          ),
+          (
+            hunt: 3,
+            at: DateTime.fromMillisecondsSinceEpoch(1767096060000),
+            delta: 1,
+          ),
+        ]);
         taken = null;
         final second = await native.take();
         expect(second.deltas, isEmpty);
         expect(second.launch, isNull);
+        expect(second.taps, isEmpty);
 
         final heard = expectLater(native.changes, emits(null));
         await messenger.handlePlatformMessage(

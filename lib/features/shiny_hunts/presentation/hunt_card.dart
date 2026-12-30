@@ -14,6 +14,7 @@ import 'package:ishinydex/features/personal_dex/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/shiny_odds.dart';
 import 'package:ishinydex/features/shiny_hunts/presentation/hunt_focus_page.dart';
+import 'package:ishinydex/features/shiny_hunts/presentation/hunt_sessions.dart';
 import 'package:ishinydex/features/shiny_hunts/presentation/shiny_compare.dart';
 import 'package:ishinydex/features/shiny_hunts/presentation/start_hunt_sheet.dart';
 import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
@@ -1326,6 +1327,8 @@ Future<void> showHuntDetails(BuildContext context, ShinyHunt hunt) =>
                             )
                           : null,
                     ),
+                  // As sessões (#508).
+                  HuntSessionsPanel(hunt: current),
                 ],
               ),
             ),

@@ -104,6 +104,14 @@ abstract class HuntRecord with _$HuntRecord {
     /// A forma caçada, quando é outra (#315): o Naganadel caçado como
     /// Poipole. `null` = a do espécime.
     int? huntedForm,
+
+    /// O resumo das sessões (#508), guardado no fim: o tempo ativo em
+    /// segundos, o número de sessões e o quanto andou em cada dia
+    /// (`AAAA-MM-DD` → contagem; em horas, minutos). Os dias caçados são as
+    /// chaves. Caçadas de antes da v2.36.0 ficam sem.
+    int? activeSeconds,
+    int? sessions,
+    Map<String, int>? perDay,
   }) = _HuntRecord;
 
   const HuntRecord._();

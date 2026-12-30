@@ -7,6 +7,7 @@ import 'package:ishinydex/core/utils/origin_mark.dart';
 import 'package:ishinydex/features/catalog/domain/catalog.dart';
 import 'package:ishinydex/features/personal_dex/domain/models.dart';
 import 'package:ishinydex/features/personal_dex/domain/personal_dex_repository.dart';
+import 'package:ishinydex/features/shiny_hunts/domain/hunt_log.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/shiny_hunt_repository.dart';
 import 'package:ishinydex/features/shiny_locks/domain/models.dart';
@@ -385,6 +386,7 @@ class FakeBackend
     'trainers',
     'saves',
     'shinyHunts',
+    'huntLogs',
     'dexes',
     'boxes',
     'shinyLocks',
@@ -472,6 +474,21 @@ class FakeBackend
         },
       ...?_orphans['shinyHunts'],
     ],
+    // Um registro por caçada e por dia (#508): cada ação é `[segundos desde
+    // 0h, valor]`, e o cronômetro `[segundos, 0, 1]` (início) ou `[…, 2]`
+    // (parada).
+    'huntLogs': [
+      for (final MapEntry(:key, :value) in _huntLogs.entries)
+        {
+          'id': key,
+          'hunt': value.hunt,
+          'day': _date(value.day),
+          'events': [
+            for (final e in value.events) [...e],
+          ],
+        },
+      ...?_orphans['huntLogs'],
+    ],
     'shinyLocks': [
       for (final l in _shinyLocks.values)
         {
@@ -516,6 +533,9 @@ class FakeBackend
               'multiple': ?h.multiple,
               'bestChain': ?h.bestChain,
               'huntedForm': ?h.huntedForm,
+              'activeSeconds': ?h.activeSeconds,
+              'sessions': ?h.sessions,
+              'perDay': ?h.perDay,
             },
         },
       ...?_orphans['specimens'],
@@ -593,6 +613,7 @@ class FakeBackend
       _specimens,
       _shinyLocks,
       _hunts,
+      _huntLogs,
       _teams,
       _orphans,
     ]) {
@@ -716,6 +737,27 @@ class FakeBackend
         step: h['step'] as int? ?? 1,
       );
     }
+    // Os registros das sessões (#508): os de uma caçada fora do catálogo
+    // ficam guardados com ela; os de uma caçada que não existe mais saem.
+    final orphanHunts = {
+      for (final h in _orphans['shinyHunts'] ?? const <Map<String, dynamic>>[])
+        h['id'],
+    };
+    for (final l in of('huntLogs')) {
+      final hunt = l['hunt'] as int;
+      if (orphanHunts.contains(hunt)) {
+        (_orphans['huntLogs'] ??= []).add(l);
+      } else if (_hunts.containsKey(hunt)) {
+        _huntLogs[l['id'] as int] = (
+          hunt: hunt,
+          day: DateTime.parse(l['day'] as String),
+          events: [
+            for (final e in l['events'] as List)
+              [for (final n in e as List) n as int],
+          ],
+        );
+      }
+    }
     for (final s in of('specimens')) {
       final form = _forms[s['form'] as int];
       if (form == null) {
@@ -758,6 +800,15 @@ class FakeBackend
             bestChain: h['bestChain'] as int?,
             huntedForm: switch (h['huntedForm']) {
               final int f when _forms.containsKey(f) => f,
+              _ => null,
+            },
+            activeSeconds: h['activeSeconds'] as int?,
+            sessions: h['sessions'] as int?,
+            perDay: switch (h['perDay']) {
+              final Map<String, dynamic> days => {
+                for (final MapEntry(:key, :value) in days.entries)
+                  key: value as int,
+              },
               _ => null,
             },
           ),
@@ -885,6 +936,9 @@ class FakeBackend
   final _slots = <int, _SlotRecord>{};
   final _specimens = <int, Specimen>{};
   final _hunts = <int, ShinyHunt>{};
+
+  /// Os registros das sessões (#508): id → caçada, dia e ações do dia.
+  final _huntLogs = <int, ({int hunt, DateTime day, List<List<int>> events})>{};
   final _teams = <int, Team>{};
   final _trainers = <int, Trainer>{};
   final _saves = <int, Save>{};
@@ -3587,7 +3641,7 @@ class FakeBackend
 
   /// Valida a forma, o save e a contagem; só um cronômetro rodando.
   @override
-  Future<ShinyHunt> saveShinyHunt(ShinyHunt hunt) async {
+  Future<ShinyHunt> saveShinyHunt(ShinyHunt hunt, {DateTime? at}) async {
     await _delay();
     final form = _forms[hunt.form];
     if (form == null) {
@@ -3632,6 +3686,7 @@ class FakeBackend
       });
     }
     final id = hunt.id == 0 ? _newId(_hunts.keys) : hunt.id;
+    final before = _hunts[id];
     final saved = hunt.copyWith(
       id: id,
       formRef: _formRef(form),
@@ -3639,13 +3694,63 @@ class FakeBackend
       goalRef: goal == null ? null : _formRef(_forms[goal]!),
     );
     _hunts[id] = saved;
+    // O registro das sessões (#508): a contagem que andou (não a de quem
+    // cria a caçada, que é história de antes) e o cronômetro.
+    final when = at ?? now();
+    if (before != null && saved.count != before.count && !saved.timed) {
+      _logHunt(id, when, saved.count - before.count, HuntLogKind.count);
+    }
+    if (saved.runningSince case final since?
+        when before?.runningSince == null) {
+      _logHunt(id, since, 0, HuntLogKind.start);
+    } else if (saved.runningSince == null && before?.runningSince != null) {
+      _logHunt(id, when, 0, HuntLogKind.stop);
+    }
     return saved;
   }
+
+  /// Anota a ação no registro do dia da caçada, em ordem de horário.
+  void _logHunt(int hunt, DateTime at, int value, HuntLogKind kind) {
+    final day = huntDay(at);
+    final id =
+        _huntLogs.entries
+            .where((e) => e.value.hunt == hunt && e.value.day == day)
+            .firstOrNull
+            ?.key ??
+        _newId(_huntLogs.keys);
+    final log = _huntLogs[id] ??= (hunt: hunt, day: day, events: []);
+    final seconds = at.difference(day).inSeconds;
+    final event = [
+      seconds,
+      value,
+      if (kind == HuntLogKind.start) 1 else if (kind == HuntLogKind.stop) 2,
+    ];
+    final index = log.events.indexWhere((e) => e[0] > seconds);
+    log.events.insert(index < 0 ? log.events.length : index, event);
+  }
+
+  /// As ações anotadas da caçada [huntId] (#508).
+  @override
+  List<HuntEvent> huntEvents(int huntId) => [
+    for (final log in _huntLogs.values)
+      if (log.hunt == huntId)
+        for (final e in log.events)
+          (
+            at: log.day.add(Duration(seconds: e[0])),
+            value: e[1],
+            kind: e.length < 3
+                ? HuntLogKind.count
+                : e[2] == 1
+                ? HuntLogKind.start
+                : HuntLogKind.stop,
+          ),
+  ];
 
   @override
   Future<void> deleteShinyHunt(int huntId) async {
     await _delay();
     if (_hunts.remove(huntId) == null) throw const NotFoundFailure();
+    _huntLogs.removeWhere((_, log) => log.hunt == huntId);
   }
 
   // ---- TeamRepository ----

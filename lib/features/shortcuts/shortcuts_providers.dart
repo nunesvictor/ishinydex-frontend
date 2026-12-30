@@ -141,14 +141,30 @@ class ShortcutsController {
   Future<ShortcutLaunch?> drain() async {
     final native = _ref.read(nativeShortcutsProvider);
     final pending = await native.take();
-    if (pending.deltas.isNotEmpty) {
-      final hunts = shortcutHunts(await _ref.read(shinyHuntsProvider.future));
+    if (pending.deltas.isNotEmpty || pending.taps.isNotEmpty) {
       final actions = _ref.read(shinyHuntActionsProvider);
-      for (final MapEntry(key: id, value: delta) in pending.deltas.entries) {
-        final hunt = hunts.where((h) => h.id == id).firstOrNull;
-        if (hunt == null || delta == 0) continue;
+      // Cada toque no horário dele (#508), relendo a caçada (o anterior a
+      // mudou); o que sobra da soma (uma versão anterior anotou só ela)
+      // entra agora.
+      final rest = {...pending.deltas};
+      for (final tap in pending.taps) {
+        rest[tap.hunt] = (rest[tap.hunt] ?? 0) - tap.delta;
+      }
+      final steps = <({int hunt, int delta, DateTime? at})>[
+        for (final tap in [
+          ...pending.taps,
+        ]..sort((a, b) => a.at.compareTo(b.at)))
+          (hunt: tap.hunt, delta: tap.delta, at: tap.at),
+        for (final MapEntry(:key, :value) in rest.entries)
+          (hunt: key, delta: value, at: null),
+      ];
+      for (final step in steps) {
+        if (step.delta == 0) continue;
+        final hunts = shortcutHunts(await _ref.read(shinyHuntsProvider.future));
+        final hunt = hunts.where((h) => h.id == step.hunt).firstOrNull;
+        if (hunt == null) continue;
         try {
-          await actions.add(hunt, delta);
+          await actions.add(hunt, step.delta, at: step.at);
         } on AppFailure {
           // Não há a quem mostrar: o app pode nem estar na tela.
         }

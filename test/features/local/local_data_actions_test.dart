@@ -47,6 +47,13 @@ void main() {
         for (final h in await c.read(shinyHuntsProvider.future)) h.paused,
       ],
     ),
+    'huntLogs': (
+      // O registro das sessões (#508) andou no outro aparelho.
+      change: (r) => r['events'] = [
+        [0, 5],
+      ],
+      shown: (c) async => [...c.read(huntStatsProvider(1)).perDay.values],
+    ),
     'dexes': (
       change: (r) => r['name'] = 'Remoto',
       shown: (c) async => [
@@ -96,9 +103,11 @@ void main() {
   for (final MapEntry(key: type, value: (:change, :shown)) in cases.entries) {
     test('$type: o que chega pelo sync aparece sem recarregar', () async {
       final backend = FakeBackend.seeded();
-      await backend.saveShinyHunt(
+      final hunt = await backend.saveShinyHunt(
         const ShinyHunt(id: 0, form: 1, paused: true),
       );
+      // Um +1: o registro das sessões (#508).
+      await backend.saveShinyHunt(hunt.copyWith(count: 1));
       await backend.saveTeam(
         const Team(id: 0, name: 'Local', versionGroup: 'scarlet-violet'),
       );

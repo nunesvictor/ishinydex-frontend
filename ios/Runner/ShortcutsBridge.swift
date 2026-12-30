@@ -34,8 +34,11 @@ extension ShortcutsStore {
 
   /// Entrega as anotações ao app e as apaga.
   static func take() -> [String: Any] {
-    let taken: [String: Any] = ["deltas": deltas, "launch": launch ?? NSNull()]
+    let taken: [String: Any] = [
+      "deltas": deltas, "taps": taps, "launch": launch ?? NSNull(),
+    ]
     deltas = [:]
+    taps = []
     launch = nil
     return taken
   }

@@ -70,7 +70,18 @@ final class OpenHuntFound extends ShortcutLaunch {
 
 /// O que o lado nativo fez com o app fechado: os +1 e −1 por caçada
 /// (`deltas`, id → soma) e o que abrir (`launch`).
-typedef PendingShortcuts = ({Map<int, int> deltas, ShortcutLaunch? launch});
+typedef PendingShortcuts = ({
+  Map<int, int> deltas,
+  ShortcutLaunch? launch,
+
+  /// Cada toque, com o horário (#508); a soma deles também está em
+  /// [deltas]. O que sobra em [deltas] (anotado por uma versão anterior)
+  /// entra sem horário.
+  List<ShortcutTap> taps,
+});
+
+/// Um toque dos Atalhos ou do widget (#508).
+typedef ShortcutTap = ({int hunt, DateTime at, int delta});
 
 /// A escolha de Ajustes → Atalhos e Siri: a caçada do +1 (`fixedHunt`
 /// `null` = a última usada) e a vibração.

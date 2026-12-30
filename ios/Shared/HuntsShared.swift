@@ -84,6 +84,7 @@ enum ShortcutsStore {
   private static let deltasKey = "shortcuts.deltas"
   private static let launchKey = "shortcuts.launch"
   private static let lastTapKey = "shortcuts.lastTap"
+  private static let tapsKey = "shortcuts.taps"
 
   static var snapshot: ShortcutSnapshot? {
     get {
@@ -100,6 +101,13 @@ enum ShortcutsStore {
   static var deltas: [String: Int] {
     get { defaults.dictionary(forKey: deltasKey) as? [String: Int] ?? [:] }
     set { defaults.set(newValue, forKey: deltasKey) }
+  }
+
+  /// Cada toque desde o último "take", com o horário (#508): [id, segundos
+  /// desde 1970, quanto somou]. A soma por caçada também fica em [deltas].
+  static var taps: [[Double]] {
+    get { defaults.array(forKey: tapsKey) as? [[Double]] ?? [] }
+    set { defaults.set(newValue, forKey: tapsKey) }
   }
 
   /// O que abrir: "hunts", "focus:<id>" ou "found:<id>".
@@ -124,7 +132,9 @@ enum ShortcutsStore {
       group.set(merged, forKey: deltasKey)
     }
     if let launch = old.string(forKey: launchKey) { group.set(launch, forKey: launchKey) }
-    for key in [snapshotKey, deltasKey, launchKey, lastTapKey] { old.removeObject(forKey: key) }
+    for key in [snapshotKey, deltasKey, launchKey, lastTapKey, tapsKey] {
+      old.removeObject(forKey: key)
+    }
   }
 
   /// A caçada [huntId] ou, sem ela, a do +1.
@@ -159,6 +169,7 @@ enum ShortcutsStore {
       var pending = deltas
       pending[String(id), default: 0] += applied
       deltas = pending
+      taps.append([Double(id), now.timeIntervalSince1970, Double(applied)])
       self.snapshot = snapshot
     }
     if delta > 0 { lastTap = now }

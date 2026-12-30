@@ -29,7 +29,8 @@ class NoNativeShortcuts implements NativeShortcuts {
   Future<void> publish(ShortcutsSnapshot snapshot) async {}
 
   @override
-  Future<PendingShortcuts> take() async => (deltas: <int, int>{}, launch: null);
+  Future<PendingShortcuts> take() async =>
+      (deltas: <int, int>{}, launch: null, taps: const <ShortcutTap>[]);
 
   @override
   Stream<void> get changes => const Stream.empty();
@@ -66,6 +67,15 @@ class ChannelNativeShortcuts implements NativeShortcuts {
     return (
       deltas: deltas,
       launch: ShortcutLaunch.parse(raw?['launch'] as String?),
+      taps: [
+        for (final tap in (raw?['taps'] as List?) ?? const [])
+          if (tap case [final num hunt, final num seconds, final num delta])
+            (
+              hunt: hunt.toInt(),
+              at: DateTime.fromMillisecondsSinceEpoch((seconds * 1000).round()),
+              delta: delta.toInt(),
+            ),
+      ],
     );
   }
 

@@ -279,7 +279,11 @@ trabalho fica dividido:
 3. Quando o app abre, volta para a frente ou recebe o aviso `changed` (o
    atalho rodou com o app aberto), o Dart pega as anotações (`take`) e aplica
    cada uma pelo `ShinyHuntActions.add`. As odds, a cadeia e o sync seguem
-   como num +1 da tela.
+   como num +1 da tela. Desde a v2.36.0, o Swift anota também cada toque com
+   o horário (`taps`: id, segundos desde 1970, quanto somou), e o Dart aplica
+   um por um no horário dele, para o registro das sessões (#508) saber quando
+   se caçou. O que sobra da soma (`deltas`), anotado por uma versão anterior,
+   entra no horário da chegada.
 
 Até o app abrir, o que um atalho contou fica só na cópia do lado nativo: não
 entra no arquivo de dados nem no sync. Uma caçada que deixou de estar ativa

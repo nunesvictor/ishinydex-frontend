@@ -447,6 +447,26 @@ iguais às de dois +1 seguidos. O passo vai no snapshot dos Atalhos e do widget
 da caçada e no modo foco (menu ••• e o selo "Passo N", que só aparece quando o
 passo não é 1).
 
+**Registro das sessões** (#508): cada mudança de contagem e cada início e
+parada do cronômetro de uma caçada aberta ficam no tipo de registro
+`huntLogs`, um por caçada e por dia (`{hunt, day, events}`, com cada ação
+como `[segundos desde 0h, valor]` e o cronômetro como `[…, 0, 1]` ou `[…, 0,
+2]`). Um registro por ação ficaria umas dez vezes maior, porque cada registro
+do arquivo carrega id e `updatedAt`. Quem anota é o `saveShinyHunt` do
+backend local, comparando a caçada com a anterior, no horário `at` (o do
+toque, nos Atalhos; sem ele, agora); criar uma caçada com contagem não conta,
+porque é história de antes. O `HuntStats` (`domain/hunt_log.dart`) faz as
+contas: uma sessão é um bloco de toques sem pausa maior que 30 min, e o tempo
+dela vai do primeiro ao último toque, mais o intervalo médio (o último
+encontro também levou tempo). Os detalhes da caçada mostram o resumo
+(`HuntSessionsPanel`), e o "Encontrei!" grava no `HuntRecord` do espécime o
+tempo ativo, as sessões e a contagem por dia (`perDay`), que o card mostra
+como texto (`HuntSummary`) no idioma da tela. Apagar a caçada apaga o
+registro, e um registro de caçada que não existe mais sai ao carregar. Limite
+do sync: ele junta por registro, então dois aparelhos que contam a mesma
+caçada no mesmo dia ficam com o registro do último a sincronizar (a contagem
+da caçada não se perde). Pelo arquivo novo, o schema foi para 11.
+
 No PWA, o navegador solta a tela acesa quando o app vai para o fundo, e o
 `wakelock_plus` (o NoSleep.js por baixo) não a pede de volta: ele esquece que
 tinha uma. Por isso, a tela de foco ouve a volta ao app
