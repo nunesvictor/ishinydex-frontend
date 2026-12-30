@@ -21,7 +21,7 @@ import 'fake_native_shortcuts.dart';
 /// Um backend que recusa gravar caçadas.
 class _Refusing extends FakeBackend {
   @override
-  Future<ShinyHunt> saveShinyHunt(ShinyHunt hunt) async =>
+  Future<ShinyHunt> saveShinyHunt(ShinyHunt hunt, {DateTime? at}) async =>
       throw const NotFoundFailure();
 }
 
@@ -65,6 +65,36 @@ void main() {
       );
 
   group('a cópia e as anotações (#494)', () {
+    testWidgets('os toques entram no horário deles; a sobra, agora (#508)', (
+      tester,
+    ) async {
+      final a = await hunt(1);
+      final b = await hunt(4, count: 3);
+      final morning = DateTime(2026, 12, 30, 8);
+      // Dois toques em A (fora de ordem), e A tinha 1 a mais na soma (de
+      // uma versão anterior); B só na soma.
+      native
+        ..taps = [
+          (hunt: a.id, at: morning.add(const Duration(minutes: 1)), delta: 1),
+          (hunt: a.id, at: morning, delta: 1),
+          (hunt: 999, at: morning, delta: 1),
+          (hunt: a.id, at: morning, delta: 0),
+        ]
+        ..deltas = {a.id: 3, b.id: 2, 999: 1};
+      await pump(tester);
+
+      expect(await countOf(a.id), 13);
+      expect(await countOf(b.id), 5);
+      final events = backend.huntEvents(a.id)
+        ..sort((x, y) => x.at.compareTo(y.at));
+      expect(events.map((e) => (e.at, e.value)).take(2), [
+        (morning, 1),
+        (morning.add(const Duration(minutes: 1)), 1),
+      ]);
+      expect(events, hasLength(3));
+      expect(backend.huntEvents(b.id).single.value, 2);
+    });
+
     testWidgets('ao abrir: aplica o que foi contado e manda a cópia', (
       tester,
     ) async {

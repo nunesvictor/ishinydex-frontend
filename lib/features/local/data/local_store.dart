@@ -41,10 +41,12 @@ class LocalStore {
   /// idioma do save (#411), pelo mesmo motivo do 2. O 9 trouxe a data do
   /// depósito na casa (#447), também pelo mesmo motivo. O 10 trouxe os
   /// encontros únicos já gastos de cada save (#458), também pelo mesmo
-  /// motivo. Os anteriores são
+  /// motivo. O 11 trouxe o registro das sessões das caçadas (`huntLogs`) e o
+  /// resumo no registro da caçada do espécime (#508): um app antigo
+  /// descartaria os dois ao regravar. Os anteriores são
   /// lidos; o "veio do GO" de antes do 5 passa para o GO como jogo ao
   /// carregar (`migrateGoRecords`).
-  static const schemaVersion = 10;
+  static const schemaVersion = 11;
   static const kind = 'ishinydex-data';
 
   final LocalDataStorage storage;

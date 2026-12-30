@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ishinydex/core/network/app_failure.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
 import 'package:ishinydex/features/catalog/domain/catalog.dart';
+import 'package:ishinydex/features/shiny_hunts/domain/hunt_log.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/shiny_hunt_repository.dart';
 import 'package:ishinydex/features/shiny_hunts/presentation/active_hunt_tile.dart';
@@ -40,8 +41,11 @@ class _Failing implements ShinyHuntRepository {
   }
 
   @override
-  Future<ShinyHunt> saveShinyHunt(ShinyHunt hunt) async =>
+  Future<ShinyHunt> saveShinyHunt(ShinyHunt hunt, {DateTime? at}) async =>
       throw const DataFailure(Problem.invalidData());
+
+  @override
+  List<HuntEvent> huntEvents(int huntId) => const [];
 
   @override
   Future<void> deleteShinyHunt(int huntId) async =>
@@ -550,8 +554,11 @@ class _FailingSaves implements ShinyHuntRepository {
   Future<List<ShinyHunt>> fetchShinyHunts() => backend.fetchShinyHunts();
 
   @override
-  Future<ShinyHunt> saveShinyHunt(ShinyHunt hunt) async =>
+  Future<ShinyHunt> saveShinyHunt(ShinyHunt hunt, {DateTime? at}) async =>
       throw const DataFailure(Problem.invalidData());
+
+  @override
+  List<HuntEvent> huntEvents(int huntId) => backend.huntEvents(huntId);
 
   @override
   Future<void> deleteShinyHunt(int huntId) => backend.deleteShinyHunt(huntId);

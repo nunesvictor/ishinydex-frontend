@@ -160,7 +160,7 @@ void main() {
       final loaded = FakeBackend.local(_catalog(), records: records);
       expect((await loaded.fetchSaves()).single.usedEncounters, [1, 133]);
       // O 10 é o schema que guarda o campo.
-      expect(LocalStore.schemaVersion, 10);
+      expect(LocalStore.schemaVersion, greaterThanOrEqualTo(10));
     },
   );
 

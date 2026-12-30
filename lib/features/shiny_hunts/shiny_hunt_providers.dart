@@ -11,6 +11,7 @@ import 'package:ishinydex/features/personal_dex/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/data/hunt_cooldown_storage.dart';
 import 'package:ishinydex/features/shiny_hunts/data/last_hunt_storage.dart';
 import 'package:ishinydex/features/shiny_hunts/data/sprite_source.dart';
+import 'package:ishinydex/features/shiny_hunts/domain/hunt_log.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/shiny_hunt_repository.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/shiny_odds.dart';
@@ -97,10 +98,12 @@ class ShinyHuntActions {
     return DateTime(now.year, now.month, now.day);
   }
 
-  Future<ShinyHunt> save(ShinyHunt hunt) async {
+  /// Grava; o que andou entra no registro das sessões (#508) no horário
+  /// [at], ou agora.
+  Future<ShinyHunt> save(ShinyHunt hunt, {DateTime? at}) async {
     final saved = await _ref
         .read(shinyHuntRepositoryProvider)
-        .saveShinyHunt(hunt);
+        .saveShinyHunt(hunt, at: at ?? _now);
     _ref.invalidate(shinyHuntsProvider);
     return saved;
   }
@@ -108,10 +111,11 @@ class ShinyHuntActions {
   HuntOdds? _odds(ShinyHunt hunt) => _ref.read(huntOddsProvider)(hunt);
 
   /// +1/−1 (ou o que andou segurando): com odds, cada encontro entra na
-  /// chance acumulada e na cadeia. A caçada vira a última usada (#494).
-  Future<ShinyHunt> add(ShinyHunt hunt, int delta) {
+  /// chance acumulada e na cadeia. A caçada vira a última usada (#494). O
+  /// toque dos Atalhos traz o horário dele ([at], #508).
+  Future<ShinyHunt> add(ShinyHunt hunt, int delta, {DateTime? at}) {
     _ref.read(lastHuntProvider.notifier).mark(hunt.id);
-    return save(switch (_odds(hunt)) {
+    return save(at: at, switch (_odds(hunt)) {
       (:final rule, :final hasCharm) => hunt.advanced(
         rule,
         delta,
@@ -246,3 +250,14 @@ class LastHunt extends Notifier<int?> {
     unawaited(ref.read(lastHuntStorageProvider).write(huntId));
   }
 }
+
+/// O resumo das sessões da caçada (#508), refeito a cada gravação (a lista
+/// recarrega).
+final ProviderFamily<HuntStats, int> huntStatsProvider = Provider.autoDispose
+    .family<HuntStats, int>((ref, huntId) {
+      ref.watch(shinyHuntsProvider);
+      return HuntStats.of(
+        ref.watch(shinyHuntRepositoryProvider).huntEvents(huntId),
+        now: ref.read(clockProvider)(),
+      );
+    });

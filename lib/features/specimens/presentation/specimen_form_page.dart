@@ -170,13 +170,20 @@ class _SpecimenFormState extends ConsumerState<SpecimenForm> {
     final save = (ref.read(savesProvider).value ?? const <Save>[])
         .where((s) => s.id == hunt.save)
         .firstOrNull;
+    // O resumo das sessões (#508): a caçada é apagada ao salvar, e o
+    // registro dela junto.
+    final stats = ref.read(huntStatsProvider(hunt.id));
     final record = switch (ref.read(huntOddsProvider)(hunt)) {
       (:final rule, :final hasCharm) => hunt.toRecord(
         ref.read(shinyHuntActionsProvider).now(),
         rule: rule,
         hasCharm: hasCharm,
+        stats: stats,
       ),
-      null => hunt.toRecord(ref.read(shinyHuntActionsProvider).now()),
+      null => hunt.toRecord(
+        ref.read(shinyHuntActionsProvider).now(),
+        stats: stats,
+      ),
     };
     final language = draft.language;
     return draft.copyWith(

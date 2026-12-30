@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
 import 'package:ishinydex/core/widgets/pokemon_sprite.dart';
+import 'package:ishinydex/features/shiny_hunts/presentation/hunt_sessions.dart';
 import 'package:ishinydex/features/specimens/domain/models.dart';
 import 'package:ishinydex/features/specimens/presentation/hunt_share_sheet.dart';
 import 'package:ishinydex/features/specimens/presentation/specimen_labels.dart';
@@ -127,6 +128,11 @@ class HuntRecordCard extends ConsumerWidget {
                           Text(odds, style: theme.textTheme.bodyMedium),
                         if (dates.isNotEmpty)
                           Text(dates, style: theme.textTheme.bodySmall),
+                        // O resumo das sessões (#508).
+                        if (hunt.perDay != null) ...[
+                          const SizedBox(height: 8),
+                          HuntSummary(hunt: hunt),
+                        ],
                       ],
                     ),
                   ),

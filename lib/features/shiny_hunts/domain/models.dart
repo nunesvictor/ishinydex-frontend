@@ -1,7 +1,9 @@
 import 'dart:math';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:intl/intl.dart';
 import 'package:ishinydex/features/personal_dex/domain/models.dart';
+import 'package:ishinydex/features/shiny_hunts/domain/hunt_log.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/shiny_odds.dart';
 import 'package:ishinydex/features/specimens/domain/models.dart';
 
@@ -183,8 +185,14 @@ abstract class ShinyHunt with _$ShinyHunt {
   /// O registro da caçada do espécime, ao terminar ("Encontrei!"). Em horas,
   /// a contagem são os minutos do cronômetro. Com a [rule], guarda as odds
   /// do fim e o múltiplo, porque o Charm e os modificadores podem mudar
-  /// depois.
-  HuntRecord toRecord(DateTime now, {OddsRule? rule, bool hasCharm = false}) {
+  /// depois. Com as [stats] (#508), o resumo das sessões: em horas, o dia
+  /// guarda os minutos do cronômetro.
+  HuntRecord toRecord(
+    DateTime now, {
+    OddsRule? rule,
+    bool hasCharm = false,
+    HuntStats? stats,
+  }) {
     final value = timed ? elapsed(now).inMinutes : count;
     final odds = rule == null ? 0.0 : chance(rule, hasCharm: hasCharm);
     return HuntRecord(
@@ -198,8 +206,26 @@ abstract class ShinyHunt with _$ShinyHunt {
           ? multiple(rule!, hasCharm: hasCharm)
           : null,
       bestChain: bestChain > 0 ? bestChain : null,
+      activeSeconds: stats == null || stats.isEmpty
+          ? null
+          : stats.active.inSeconds,
+      sessions: stats == null || stats.isEmpty ? null : stats.sessions.length,
+      perDay: stats == null || stats.isEmpty
+          ? null
+          : {
+              for (final MapEntry(key: day, :value) in stats.perDay.entries)
+                _dayKey.format(day): timed
+                    ? stats.daySessions[day]?.fold<int>(
+                            0,
+                            (sum, s) => sum + s.active.inMinutes,
+                          ) ??
+                          0
+                    : value,
+            },
     );
   }
+
+  static final _dayKey = DateFormat('yyyy-MM-dd');
 }
 
 /// `"5 h 12 min"`: o tempo do cronômetro.
