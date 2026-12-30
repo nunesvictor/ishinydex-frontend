@@ -11,7 +11,17 @@ import '../../helpers/helpers.dart';
 
 ShortcutsSnapshot _snapshot() => const ShortcutsSnapshot(
   locale: 'pt',
-  hunts: [(id: 3, name: 'Clamperl', count: 2100, unit: 'encontros')],
+  hunts: [
+    (
+      id: 3,
+      name: 'Clamperl',
+      count: 2100,
+      unit: 'encontros',
+      sprite: 'https://s/350.png',
+      odds: '1/4096',
+      game: 'Ultra Moon',
+    ),
+  ],
   defaultHunt: 3,
   cooldown: Duration(milliseconds: 500),
   vibrate: true,
@@ -60,8 +70,24 @@ void main() {
 
   group('defaultShortcutHunt', () {
     const hunts = [
-      (id: 1, name: 'A', count: 0, unit: ''),
-      (id: 2, name: 'B', count: 0, unit: ''),
+      (
+        id: 1,
+        name: 'A',
+        count: 0,
+        unit: '',
+        sprite: null,
+        odds: null,
+        game: null,
+      ),
+      (
+        id: 2,
+        name: 'B',
+        count: 0,
+        unit: '',
+        sprite: null,
+        odds: null,
+        game: null,
+      ),
     ];
 
     test('a escolhida, a última usada, a primeira', () {
@@ -79,7 +105,15 @@ void main() {
       'cooldownMs': 500,
       'vibrate': true,
       'hunts': [
-        {'id': 3, 'name': 'Clamperl', 'count': 2100, 'unit': 'encontros'},
+        {
+          'id': 3,
+          'name': 'Clamperl',
+          'count': 2100,
+          'unit': 'encontros',
+          'sprite': 'https://s/350.png',
+          'odds': '1/4096',
+          'game': 'Ultra Moon',
+        },
       ],
       'texts': {
         'counted': '{name}: {count} {unit}',

@@ -25,7 +25,15 @@ class ShortcutsSettingsPage extends ConsumerWidget {
     );
     final listed = [
       for (final h in hunts)
-        (id: h.id, name: shortcutHuntName(h), count: 0, unit: ''),
+        (
+          id: h.id,
+          name: shortcutHuntName(h),
+          count: 0,
+          unit: '',
+          sprite: null,
+          odds: null,
+          game: null,
+        ),
     ];
     final last = defaultShortcutHunt(
       listed,

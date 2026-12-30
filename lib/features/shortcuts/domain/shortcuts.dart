@@ -82,8 +82,17 @@ const ShortcutsSettings defaultShortcutsSettings = (
 );
 
 /// Uma caçada como o lado nativo vê: nome, contagem e a unidade já
-/// traduzida.
-typedef ShortcutHunt = ({int id, String name, int count, String unit});
+/// traduzida. Para o widget (#485): o endereço do sprite shiny, as odds
+/// (`1/274`) e o jogo, que aparece ao escolher a caçada do widget.
+typedef ShortcutHunt = ({
+  int id,
+  String name,
+  int count,
+  String unit,
+  String? sprite,
+  String? odds,
+  String? game,
+});
 
 /// Os textos que o lado nativo mostra, já no idioma do app. `{name}`,
 /// `{count}` e `{unit}` são trocados lá.
@@ -130,7 +139,15 @@ class ShortcutsSnapshot {
     'vibrate': vibrate,
     'hunts': [
       for (final h in hunts)
-        {'id': h.id, 'name': h.name, 'count': h.count, 'unit': h.unit},
+        {
+          'id': h.id,
+          'name': h.name,
+          'count': h.count,
+          'unit': h.unit,
+          'sprite': h.sprite,
+          'odds': h.odds,
+          'game': h.game,
+        },
     ],
     'texts': {
       'counted': texts.counted,

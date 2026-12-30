@@ -32,4 +32,28 @@ void main() {
       expect(plist, matches(RegExp('<key>$key</key>\\s*<true/>')));
     }
   });
+
+  // O widget (#485) abre o app por ishinydex://; o Swift trata o endereço,
+  // e o Flutter não o recebe como rota.
+  test('o Info.plist registra o esquema do app para o widget', () {
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    expect(plist, contains('<string>ishinydex</string>'));
+    expect(
+      plist,
+      matches(RegExp(r'<key>FlutterDeepLinkingEnabled</key>\s*<false/>')),
+    );
+  });
+
+  // O app e o widget dividem a cópia das caçadas pelo mesmo App Group.
+  test('o app e o widget declaram o mesmo App Group', () {
+    for (final path in [
+      'ios/Runner/Runner.entitlements',
+      'ios/HuntsWidget/HuntsWidget.entitlements',
+    ]) {
+      expect(
+        File(path).readAsStringSync(),
+        contains('<string>group.dev.nunesvictor.ishinydex</string>'),
+      );
+    }
+  });
 }
