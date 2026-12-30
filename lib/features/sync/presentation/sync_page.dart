@@ -178,6 +178,16 @@ class _Disconnected extends ConsumerWidget {
                       ref.read(syncControllerProvider.notifier).connect(),
                   child: Text(context.l10n.connectDropbox),
                 ),
+                // A reserva da janela de login (#421): colar o código.
+                if (ref.read(syncControllerProvider.notifier).windowLogin)
+                  Center(
+                    child: TextButton(
+                      onPressed: () => ref
+                          .read(syncControllerProvider.notifier)
+                          .connectWithCode(),
+                      child: Text(context.l10n.dropboxLoginWithCode),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -267,7 +277,7 @@ class _PasteCodeState extends ConsumerState<_PasteCode> {
               alignment: WrapAlignment.spaceBetween,
               children: [
                 TextButton(
-                  onPressed: _sending ? null : controller.connect,
+                  onPressed: _sending ? null : controller.connectWithCode,
                   child: Text(context.l10n.dropboxOpenAgain),
                 ),
                 TextButton(

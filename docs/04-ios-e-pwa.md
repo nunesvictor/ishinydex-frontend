@@ -234,7 +234,7 @@ caminho pela plataforma (`kIsWeb`):
 | Catálogo e golpes | service worker (rede primeiro; golpes num cache próprio) | dentro do app, nos assets de `assets/catalog/` (#440) |
 | Links externos | aba nova | navegador do sistema, pelo `url_launcher` (#429) |
 | Compartilhar o card | Web Share | folha do iOS, pelo `share_plus` (#428); no iPad, com a origem do balão |
-| Login do Dropbox | volta para a página | colar o código (#420) |
+| Login do Dropbox | volta para a página | janela de login do iOS, que volta sozinha pela página de ponte (#421); colar o código fica de reserva (#420) |
 | Tela acesa no modo foco | Screen Wake Lock API (ou um vídeo mudo, onde ela não existe), pelo `wakelock_plus` (#465); o selo "Tela acesa" só aparece se o navegador atendeu | `wakelock_plus` (#465) |
 | Atalhos, Siri e Botão de Ação | não há | ações do app Atalhos, pelo App Intents (#494) |
 | Ações rápidas no ícone | não há | "Continuar caçada", "Encontrei!" e "Caçadas" (#498) |
@@ -311,6 +311,14 @@ traduções em `ios/Runner/pt-BR.lproj` (`Localizable.strings` e
 - **Abrir:** o arquivo chega ao Swift (`FilesBridge.swift`, pela cena: `openURLContexts`, ou as opções da conexão com o app fechado). O Swift lê o arquivo e o guarda até o Flutter pedir, pelo canal `ishinydex/files`.
 - No Flutter, o `OpenedFilesLifecycle` (em `features/local`) pega o arquivo ao abrir, ao voltar ao app e no aviso do Swift. Ele mostra a mesma confirmação de Ajustes › Importar dados (`confirmImport`). Um arquivo que não é do iShinyDex mostra o erro de sempre.
 - Os arquivos novos do Swift entram no projeto do Xcode pelo `xcodeproj` (Ruby): `ruby -e 'require "xcodeproj"; …'`. Assim não é preciso editar o `project.pbxproj` à mão, e dá para fazer isso sem um Mac.
+
+### Login do Dropbox voltando ao app (#421)
+- **O problema:** o Dropbox só volta para um endereço HTTPS registrado no painel do app. O app nativo não tem endereço HTTPS. Por isso, na #420 o login terminava com a pessoa copiando e colando o código.
+- **A ponte:** o repositório principal publica no Pages a página `site/dropbox/`. Ela repassa o que o Dropbox mandou (`?code=…&state=…`, ou `?error=…`) para o esquema do app, `ishinydex://dropbox`. O endereço dela chega ao app no build do `.ipa` (`DROPBOX_REDIRECT_URL`), montado a partir do repositório. Ele também precisa estar em **Redirect URIs** no painel do Dropbox.
+- **A janela:** `LoginBridge.swift` abre o login numa `ASWebAuthenticationSession`, a janela "Entrar com…" do iOS. Ela fecha quando a página navega para `ishinydex://` e entrega esse endereço ao Flutter (canal `ishinydex/login`). Quem pega o esquema é a própria janela, então ele não precisa estar no `Info.plist`.
+- **No Flutter:** o `SyncController.connect` usa a janela quando ela existe e o build tem a ponte (`windowLogin`). A volta passa pelo mesmo `DropboxLogin.finish` da web, que confere o `state` e troca o código pelo refresh token.
+  - Fechar a janela deixa tudo como antes.
+  - "Não voltou ao app? Colar o código" (`connectWithCode`) é a reserva: o login da #420, sem a ponte.
 
 ## Ícone do app
 

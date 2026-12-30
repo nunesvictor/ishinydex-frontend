@@ -20,5 +20,9 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FilesBridge") {
       FilesBridge.register(with: registrar)
     }
+    // O login do Dropbox na janela do iOS (#421): LoginBridge.swift.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "LoginBridge") {
+      LoginBridge.register(with: registrar)
+    }
   }
 }

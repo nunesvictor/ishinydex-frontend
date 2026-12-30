@@ -12,6 +12,7 @@ class Env {
     this.spritesBaseUrl = defaultSpritesBaseUrl,
     this.localData = false,
     this.dropboxAppKey,
+    this.dropboxRedirectUrl,
   });
 
   /// [base] é o endereço da página (`Uri.base`); serve para resolver um
@@ -41,6 +42,9 @@ class Env {
       defaultValue: defaultSpritesBaseUrl,
     ),
     dropboxAppKey: _orNull(const String.fromEnvironment('DROPBOX_APP_KEY')),
+    dropboxRedirectUrl: _orNull(
+      const String.fromEnvironment('DROPBOX_REDIRECT_URL'),
+    ),
   );
 
   static String? _orNull(String raw) => raw.isEmpty ? null : raw;
@@ -76,6 +80,11 @@ class Env {
   /// app secret). Sem ela, o build não tem sincronização: cada cópia do
   /// projeto usa o próprio app do Dropbox, ou nenhum.
   final String? dropboxAppKey;
+
+  /// A página de ponte do login do Dropbox no app nativo (#421), que o
+  /// build do `.ipa` monta a partir do repositório (`<Pages>/dropbox/`).
+  /// Sem ela, o login no app nativo termina colando o código (#420).
+  final String? dropboxRedirectUrl;
 
   /// A sincronização com o Dropbox existe neste build: modo local com
   /// [dropboxAppKey].

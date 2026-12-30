@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ishinydex/core/config/env.dart';
@@ -11,6 +12,7 @@ import 'package:ishinydex/features/local/data/local_data_storage.dart';
 import 'package:ishinydex/features/local/data/local_store.dart';
 import 'package:ishinydex/features/local/local_data_providers.dart';
 import 'package:ishinydex/features/local/presentation/local_data_tiles.dart';
+import 'package:ishinydex/features/sync/data/native_login.dart';
 import 'package:ishinydex/features/sync/data/sync_session.dart';
 import 'package:ishinydex/features/sync/presentation/sync_page.dart';
 import 'package:ishinydex/features/sync/sync_providers.dart';
@@ -42,6 +44,24 @@ class _FakeBrowser implements Browser {
 
   @override
   void replace(Uri url) => replaced.add(url);
+}
+
+/// A janela de login do iOS dos testes: [back] diz para onde a página
+/// voltou; sem ele, a pessoa fechou a janela.
+class _FakeNativeLogin implements NativeLogin {
+  Uri Function(Uri url)? back;
+  final opened = <Uri>[];
+  String? scheme;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<Uri?> authenticate(Uri url, {required String scheme}) async {
+    opened.add(url);
+    this.scheme = scheme;
+    return back?.call(url);
+  }
 }
 
 void main() {
@@ -441,6 +461,99 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Paste the Dropbox code'), findsOneWidget);
       expect(find.text('Open Dropbox again'), findsOneWidget);
+    });
+  });
+
+  group('app nativo: janela de login do iOS (#421)', () {
+    const bridge = 'https://x.github.io/app/dropbox/';
+    const windowEnv = Env(
+      localData: true,
+      dropboxAppKey: 'chave',
+      dropboxRedirectUrl: bridge,
+    );
+    late _FakeNativeLogin login;
+
+    setUp(() {
+      browser.inPage = false;
+      login = _FakeNativeLogin();
+    });
+
+    Future<void> tapConnect(WidgetTester tester) async {
+      await pumpFullApp(
+        tester,
+        backend: backend,
+        env: windowEnv,
+        overrides: [
+          localDataProvider.overrideWithValue(data),
+          syncSessionStoreProvider.overrideWithValue(sessions),
+          syncDioProvider.overrideWithValue(dropbox.dio()),
+          browserProvider.overrideWithValue(browser),
+          deviceStorageProvider.overrideWithValue(devices),
+          nativeLoginProvider.overrideWithValue(login),
+        ],
+      );
+      await tester.pumpAndSettle();
+      await openSync(tester);
+      await tester.tap(find.text('Conectar ao Dropbox'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('volta sozinha pela ponte e conecta', (tester) async {
+      login.back = (url) => Uri.parse(
+        'ishinydex://dropbox?code=bom&state=${url.queryParameters['state']}',
+      );
+      await tapConnect(tester);
+      final url = login.opened.single;
+      expect(url.queryParameters['redirect_uri'], bridge);
+      expect(login.scheme, 'ishinydex');
+      expect(browser.opened, isEmpty);
+      expect(find.textContaining('Dropbox de'), findsOneWidget);
+      expect((await sessions.read()).refreshToken, startsWith('rt-'));
+    });
+
+    testWidgets('fechar a janela: tudo como antes', (tester) async {
+      await tapConnect(tester);
+      expect(find.text('Conectar ao Dropbox'), findsOneWidget);
+      expect((await sessions.read()).verifier, isNull);
+      expect(find.text('Cole o código do Dropbox'), findsNothing);
+    });
+
+    testWidgets('volta sem código: nada muda', (tester) async {
+      login.back = (_) => Uri.parse('ishinydex://dropbox');
+      await tapConnect(tester);
+      expect(find.text('Conectar ao Dropbox'), findsOneWidget);
+      expect((await sessions.read()).connected, isFalse);
+    });
+
+    testWidgets('login recusado: mostra o motivo', (tester) async {
+      login.back = (_) => Uri.parse(
+        'ishinydex://dropbox?error=access_denied&error_description=negado',
+      );
+      await tapConnect(tester);
+      expect(find.textContaining('negado'), findsOneWidget);
+      expect((await sessions.read()).connected, isFalse);
+    });
+
+    testWidgets('a janela falha: avisa', (tester) async {
+      login.back = (_) => throw PlatformException(code: 'failed');
+      await tapConnect(tester);
+      expect(find.text('Conectar ao Dropbox'), findsOneWidget);
+      expect((await sessions.read()).verifier, isNull);
+      expect(find.byIcon(Icons.error_outline), findsWidgets);
+    });
+
+    testWidgets('a reserva: colar o código, sem a ponte', (tester) async {
+      await tapConnect(tester);
+      await tester.tap(find.text('Não voltou ao app? Colar o código'));
+      await tester.pumpAndSettle();
+      final url = browser.opened.single;
+      expect(url.queryParameters, isNot(contains('redirect_uri')));
+      expect(find.text('Cole o código do Dropbox'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'bom');
+      await tester.pump();
+      await tester.tap(find.text('Concluir'));
+      await tester.pumpAndSettle();
+      expect((await sessions.read()).connected, isTrue);
     });
   });
 

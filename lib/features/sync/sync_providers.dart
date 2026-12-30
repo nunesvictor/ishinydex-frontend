@@ -11,6 +11,7 @@ import 'package:ishinydex/core/web/browser.dart' as browser;
 import 'package:ishinydex/features/local/data/local_data_storage.dart';
 import 'package:ishinydex/features/local/local_data_providers.dart';
 import 'package:ishinydex/features/sync/data/dropbox_client.dart';
+import 'package:ishinydex/features/sync/data/native_login.dart';
 import 'package:ishinydex/features/sync/data/sync_session.dart';
 import 'package:ishinydex/features/sync/domain/sync_engine.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -40,6 +41,11 @@ class Browser {
 }
 
 final browserProvider = Provider<Browser>((ref) => const Browser());
+
+/// A janela de login do iOS (#421).
+final nativeLoginProvider = Provider<NativeLogin>(
+  (ref) => nativeLoginFor(web: kIsWeb, platform: defaultTargetPlatform),
+);
 
 /// Onde fica o id deste aparelho (#393): numa chave própria, para
 /// sobreviver ao "Desconectar".
@@ -174,12 +180,22 @@ class SyncController extends Notifier<SyncState> {
     );
   }
 
-  /// No app nativo, sem volta: o Dropbox mostra o código para colar.
-  DropboxLogin _login() => DropboxLogin(
+  /// App nativo com a janela de login do iOS e a página de ponte (#421):
+  /// o login volta sozinho. Sem elas, o código é colado (#420).
+  bool get windowLogin =>
+      !_browser.inPage &&
+      _env.dropboxRedirectUrl != null &&
+      ref.read(nativeLoginProvider).available;
+
+  /// Na web, volta para a página; no app nativo, pela ponte (#421) ou, com
+  /// [paste] (ou sem a ponte), sem volta: o Dropbox mostra o código.
+  DropboxLogin _login({bool paste = false}) => DropboxLogin(
     dio: ref.read(syncDioProvider),
     store: _store,
     appKey: _env.dropboxAppKey!,
-    redirectUri: _browser.inPage ? redirectUri.toString() : null,
+    redirectUri: _browser.inPage
+        ? redirectUri.toString()
+        : (!paste && windowLogin ? _env.dropboxRedirectUrl : null),
   );
 
   /// Na abertura do app: conclui um login que voltou do Dropbox e
@@ -237,18 +253,57 @@ class SyncController extends Notifier<SyncState> {
   }
 
   /// Sai para o login do Dropbox (o app recarrega na volta: ver [start]).
-  /// No app nativo, o login abre no navegador e a tela espera o código.
+  /// No app nativo, abre na janela de login do iOS, que volta sozinha
+  /// (#421); sem ela, como em [connectWithCode].
   Future<void> connect() async {
-    final url = await _login().begin();
-    if (!_browser.inPage) state = const SyncState(awaitingCode: true);
+    if (!_browser.inPage) {
+      return windowLogin ? await _connectInWindow() : await connectWithCode();
+    }
+    await _browser.open(await _login().begin());
+  }
+
+  /// App nativo: o login abre no navegador do sistema, e a tela espera o
+  /// código que o Dropbox mostra no fim (#420). Com a janela de login, é a
+  /// reserva para quando a volta falha.
+  Future<void> connectWithCode() async {
+    final url = await _login(paste: true).begin();
+    state = const SyncState(awaitingCode: true);
     await _browser.open(url);
+  }
+
+  /// A janela de login do iOS (#421): o Dropbox volta para a página de
+  /// ponte, que repassa o código ao esquema do app, e a janela o entrega.
+  Future<void> _connectInWindow() async {
+    final login = _login();
+    final Uri? back;
+    try {
+      back = await ref
+          .read(nativeLoginProvider)
+          .authenticate(await login.begin(), scheme: 'ishinydex');
+    } on Exception catch (error) {
+      await _store.write(const SyncSession());
+      state = SyncState(phase: SyncPhase.error, error: _problem(error));
+      return;
+    }
+    // Fechou a janela: tudo como antes.
+    if (back == null) {
+      await _store.write(const SyncSession());
+      return;
+    }
+    try {
+      if (!await login.finish(back)) return;
+    } on Exception catch (error) {
+      state = SyncState(phase: SyncPhase.error, error: _loginProblem(error));
+      return;
+    }
+    await _resume(connecting: true);
   }
 
   /// App nativo: conclui o login com o código que a pessoa colou. Código
   /// recusado → o motivo na tela, ainda esperando o código.
   Future<void> pasteCode(String code) async {
     try {
-      await _login().finishWithCode(code);
+      await _login(paste: true).finishWithCode(code);
     } on Exception catch (error) {
       state = SyncState(
         phase: SyncPhase.error,
