@@ -484,7 +484,13 @@ void main() {
       await tap(tester, find.byTooltip('Mais ações'));
       await tap(tester, find.text('Editar'));
       await tap(tester, find.text('Início'));
-      await tap(tester, find.text('2'));
+      await tap(
+        tester,
+        find.descendant(
+          of: find.byType(DatePickerDialog),
+          matching: find.text('2'),
+        ),
+      );
       await tap(tester, find.text('OK'));
       await tap(tester, find.text('Salvar'));
     }

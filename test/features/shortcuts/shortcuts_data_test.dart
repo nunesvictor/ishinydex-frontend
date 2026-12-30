@@ -20,6 +20,7 @@ ShortcutsSnapshot _snapshot() => const ShortcutsSnapshot(
       sprite: 'https://s/350.png',
       odds: '1/4096',
       game: 'Ultra Moon',
+      step: 2,
     ),
   ],
   defaultHunt: 3,
@@ -78,6 +79,7 @@ void main() {
         sprite: null,
         odds: null,
         game: null,
+        step: 1,
       ),
       (
         id: 2,
@@ -87,6 +89,7 @@ void main() {
         sprite: null,
         odds: null,
         game: null,
+        step: 1,
       ),
     ];
 
@@ -113,6 +116,7 @@ void main() {
           'sprite': 'https://s/350.png',
           'odds': '1/4096',
           'game': 'Ultra Moon',
+          'step': 2,
         },
       ],
       'texts': {

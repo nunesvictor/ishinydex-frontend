@@ -382,6 +382,18 @@ class _HuntSheetState extends ConsumerState<HuntSheet> {
               onSelectionChanged: (v) =>
                   setState(() => _hunt = _hunt.copyWith(unit: v.single)),
             ),
+            // O passo do +1 (#509); no cronômetro, não há +1.
+            if (_hunt.unit != 'hours') ...[
+              Text(
+                context.l10n.huntStepTitle,
+                style: theme.textTheme.labelLarge,
+              ),
+              HuntStepPicker(
+                value: _hunt.step,
+                onChanged: (step) =>
+                    setState(() => _hunt = _hunt.copyWith(step: step)),
+              ),
+            ],
             ListTile(
               key: const ValueKey('field-hunt-start'),
               contentPadding: EdgeInsets.zero,
@@ -504,4 +516,28 @@ class _NoSaveHint extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Os passos de 1 a 5 lado a lado (#509).
+class HuntStepPicker extends StatelessWidget {
+  const HuntStepPicker({
+    required this.value,
+    required this.onChanged,
+    super.key,
+  });
+
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SegmentedButton<int>(
+    key: const ValueKey('hunt-step-picker'),
+    showSelectedIcon: false,
+    segments: [
+      for (final s in ShinyHunt.steps)
+        ButtonSegment(value: s, label: Text('$s')),
+    ],
+    selected: {value},
+    onSelectionChanged: (v) => onChanged(v.single),
+  );
 }

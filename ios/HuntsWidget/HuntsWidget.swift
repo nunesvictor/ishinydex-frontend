@@ -187,7 +187,7 @@ struct PlusOneButton: View {
 
   var body: some View {
     Button(intent: WidgetAddEncounterIntent(huntId: hunt.id)) {
-      Text("+1")
+      Text("+\(max(1, hunt.step ?? 1))")
         .font(.system(size: 16, weight: .bold))
         .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: 36)
         .frame(width: fullWidth ? nil : 44)
@@ -195,7 +195,7 @@ struct PlusOneButton: View {
         .foregroundStyle(Color.huntOnAccent)
     }
     .buttonStyle(.plain)
-    .accessibilityLabel(Text("Add one to hunt") + Text(" \(hunt.name)"))
+    .accessibilityLabel(Text("Count encounters in") + Text(" \(hunt.name)"))
   }
 }
 

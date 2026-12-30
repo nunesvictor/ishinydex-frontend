@@ -101,6 +101,7 @@ ShortcutsSnapshot shortcutsSnapshot({
         sprite: h.formRef?.spriteFor(shiny: true),
         odds: odds(h),
         game: gameOf?.call(h),
+        step: h.step,
       ),
   ];
   return ShortcutsSnapshot(

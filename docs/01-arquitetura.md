@@ -438,6 +438,15 @@ precisa de toques seguidos. Ligada, cada +1 do modo foco bloqueia o botão
 por 0,5 s (`HuntCooldown.duration`), com uma faixa enchendo por cima dele
 (um `AnimationController` no estado do cartão); o −1 segue livre.
 
+**Passo do +1** (#509): um campo da caçada (`ShinyHunt.step`, padrão 1, de 1
+a 5 na tela), gravado no registro só quando não é 1. Cada toque soma o passo
+(o botão mostra "+2"), e o −1 tira o mesmo tanto, parando no 0. Por dentro, o
+`advanced` anda encontro a encontro, então a cadeia e as odds acumuladas ficam
+iguais às de dois +1 seguidos. O passo vai no snapshot dos Atalhos e do widget
+(`step`), e o lado nativo multiplica o toque por ele. Escolhe-se no formulário
+da caçada e no modo foco (menu ••• e o selo "Passo N", que só aparece quando o
+passo não é 1).
+
 No PWA, o navegador solta a tela acesa quando o app vai para o fundo, e o
 `wakelock_plus` (o NoSleep.js por baixo) não a pede de volta: ele esquece que
 tinha uma. Por isso, a tela de foco ouve a volta ao app

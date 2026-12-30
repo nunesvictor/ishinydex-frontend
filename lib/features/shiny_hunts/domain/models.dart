@@ -58,6 +58,11 @@ abstract class ShinyHunt with _$ShinyHunt {
     /// Parte da contagem foi digitada numa caçada de cadeia: a chance
     /// acumulada desse trecho é estimada com a cadeia do momento.
     @Default(false) bool estimated,
+
+    /// O passo do +1 (#509): quanto cada toque soma, para caçar em vários
+    /// aparelhos ao mesmo tempo (um toque conta a rodada inteira). O −1
+    /// tira o mesmo tanto. As odds e a cadeia andam por encontro.
+    @Default(1) int step,
   }) = _ShinyHunt;
 
   const ShinyHunt._();
@@ -69,6 +74,9 @@ abstract class ShinyHunt with _$ShinyHunt {
   bool aims(int formId) => form == formId || goal == formId;
 
   bool get timed => unit == 'hours';
+
+  /// Os passos que a tela oferece (#509).
+  static const steps = [1, 2, 3, 4, 5];
 
   /// O tempo do cronômetro até [now].
   Duration elapsed(DateTime now) => Duration(

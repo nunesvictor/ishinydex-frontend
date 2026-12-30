@@ -36,6 +36,8 @@ struct ShortcutHunt: Codable {
   var sprite: String?
   var odds: String?
   var game: String?
+  /// O passo do +1 (#509); sem ele (snapshot antigo), 1.
+  var step: Int?
 }
 
 /// Os textos, já no idioma do app.
@@ -150,7 +152,8 @@ enum ShortcutsStore {
       return CountOutcome(message: snapshot.texts.wait, changed: false, vibrate: false)
     }
     let hunt = snapshot.hunts[index]
-    let applied = max(0, hunt.count + delta) - hunt.count
+    // O passo (#509): o +1 soma a rodada inteira, e o −1 tira o mesmo tanto.
+    let applied = max(0, hunt.count + delta * max(1, hunt.step ?? 1)) - hunt.count
     if applied != 0 {
       snapshot.hunts[index].count += applied
       var pending = deltas

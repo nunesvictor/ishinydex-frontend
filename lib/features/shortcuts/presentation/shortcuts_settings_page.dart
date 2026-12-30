@@ -33,6 +33,7 @@ class ShortcutsSettingsPage extends ConsumerWidget {
           sprite: null,
           odds: null,
           game: null,
+          step: 1,
         ),
     ];
     final last = defaultShortcutHunt(

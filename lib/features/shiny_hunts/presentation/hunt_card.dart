@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -271,9 +272,10 @@ class _HuntCardState extends ConsumerState<HuntCard>
   }
 
   void _repeatStep(int step) {
-    // O −1 para no 0.
-    if (widget.hunt.count + _pending + step < 0) return;
-    setState(() => _pending += step);
+    // O −1 para no 0; o passo maior que o que sobra tira só o que sobra.
+    final left = widget.hunt.count + _pending;
+    if (step < 0 && left <= 0) return;
+    setState(() => _pending += max(step, -left));
     unawaited(HapticFeedback.selectionClick());
     _repeats++;
     _repeat = Timer(
@@ -534,6 +536,17 @@ class _HuntCardState extends ConsumerState<HuntCard>
     );
   }
 
+  /// O ícone do −1; com o passo maior que 1 (#509), o número: "−2".
+  Widget _minus(ThemeData theme, int step, {bool big = false}) => step == 1
+      ? Icon(Icons.remove, size: big ? 28 : null)
+      : Text(
+          '−$step',
+          key: const ValueKey('hunt-minus-step'),
+          style:
+              (big ? theme.textTheme.titleLarge : theme.textTheme.titleMedium)
+                  ?.copyWith(fontWeight: FontWeight.w700),
+        );
+
   /// +1 ou −1 tocado no modo foco: o tique curto do sistema (no iPhone; no
   /// navegador, nada) e a contagem.
   void _tap(int step) {
@@ -658,16 +671,16 @@ class _HuntCardState extends ConsumerState<HuntCard>
           spacing: 14,
           children: [
             _repeating(
-              -1,
+              -hunt.step,
               enabled: enabled,
               child: Tooltip(
-                message: l10n.huntMinusOne,
+                message: l10n.huntMinus(hunt.step),
                 triggerMode: TooltipTriggerMode.manual,
                 child: SizedBox.square(
                   dimension: 64,
                   child: IconButton.outlined(
-                    onPressed: enabled ? () => _tap(-1) : null,
-                    icon: const Icon(Icons.remove, size: 28),
+                    onPressed: enabled ? () => _tap(-hunt.step) : null,
+                    icon: _minus(theme, hunt.step, big: true),
                   ),
                 ),
               ),
@@ -676,7 +689,7 @@ class _HuntCardState extends ConsumerState<HuntCard>
               child: SizedBox(
                 height: 96,
                 child: _repeating(
-                  1,
+                  hunt.step,
                   enabled: enabled,
                   // No intervalo, o +1 fica bloqueado e a faixa enche da
                   // esquerda para a direita até ele voltar (#473).
@@ -695,10 +708,10 @@ class _HuntCardState extends ConsumerState<HuntCard>
                               textStyle: theme.textTheme.headlineMedium,
                             ),
                             onPressed: enabled && !cooling
-                                ? () => _tap(1)
+                                ? () => _tap(hunt.step)
                                 : null,
                             icon: const Icon(Icons.add, size: 32),
-                            label: const Text('1'),
+                            label: Text('${hunt.step}'),
                           ),
                           if (cooling)
                             IgnorePointer(
@@ -828,6 +841,14 @@ class _HuntCardState extends ConsumerState<HuntCard>
                 ),
                 const ShinyIcon(size: 14),
                 if (goal == null) info,
+                // O passo (#509): só aparece quando não é 1; o toque troca.
+                if (hunt.step > 1)
+                  ActionChip(
+                    key: const ValueKey('hunt-step-chip'),
+                    visualDensity: VisualDensity.compact,
+                    label: Text(context.l10n.huntStepChip(hunt.step)),
+                    onPressed: () => unawaited(showHuntStep(context, hunt)),
+                  ),
               ],
             ),
             if (goal != null)
@@ -1070,18 +1091,18 @@ class _HuntCardState extends ConsumerState<HuntCard>
                         spacing: 8,
                         children: [
                           _repeating(
-                            -1,
+                            -hunt.step,
                             enabled: enabled,
                             // O tooltip abriria no segurar e tomaria o gesto: no
                             // toque, só o mouse o mostra.
                             child: Tooltip(
-                              message: context.l10n.huntMinusOne,
+                              message: context.l10n.huntMinus(hunt.step),
                               triggerMode: TooltipTriggerMode.manual,
                               child: IconButton.outlined(
                                 onPressed: enabled
-                                    ? () => _run(() => _add(-1))
+                                    ? () => _run(() => _add(-hunt.step))
                                     : null,
-                                icon: const Icon(Icons.remove),
+                                icon: _minus(theme, hunt.step),
                               ),
                             ),
                           ),
@@ -1092,14 +1113,14 @@ class _HuntCardState extends ConsumerState<HuntCard>
                             width: 112,
                             height: 64,
                             child: _repeating(
-                              1,
+                              hunt.step,
                               enabled: enabled,
                               child: FilledButton.icon(
                                 onPressed: enabled
-                                    ? () => _run(() => _add(1))
+                                    ? () => _run(() => _add(hunt.step))
                                     : null,
                                 icon: const Icon(Icons.add),
-                                label: const Text('1'),
+                                label: Text('${hunt.step}'),
                               ),
                             ),
                           ),
@@ -1214,6 +1235,53 @@ class HuntIdentity extends ConsumerWidget {
     );
   }
 }
+
+/// O passo do +1 (#509): quanto cada toque soma. Escolher grava e fecha.
+Future<void> showHuntStep(BuildContext context, ShinyHunt hunt) =>
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) {
+        final theme = Theme.of(sheet);
+        final l10n = sheet.l10n;
+        return SafeArea(
+          child: Padding(
+            key: const ValueKey('hunt-step-sheet'),
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Text(l10n.huntStepTitle, style: theme.textTheme.titleLarge),
+                Text(l10n.huntStepHint, style: theme.textTheme.bodyMedium),
+                HuntStepPicker(
+                  value: hunt.step,
+                  onChanged: (step) {
+                    Navigator.pop(sheet);
+                    unawaited(
+                      runHuntAction(
+                        context,
+                        () =>
+                            ProviderScope.containerOf(context)
+                                .read(shinyHuntActionsProvider)
+                                .save(hunt.copyWith(step: step)),
+                      ),
+                    );
+                  },
+                ),
+                Text(
+                  l10n.huntStepNote,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
 
 /// Os detalhes da caçada no modo foco (#478): o que saiu da tela
 /// principal (jogo, método, save, data, HOME) e as odds completas.

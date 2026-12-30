@@ -467,6 +467,8 @@ class FakeBackend
           if (h.bestChain > 0) 'bestChain': h.bestChain,
           'miss': ?h.miss,
           if (h.estimated) 'estimated': true,
+          // O passo (#509): só quando não é 1.
+          if (h.step != 1) 'step': h.step,
         },
       ...?_orphans['shinyHunts'],
     ],
@@ -711,6 +713,7 @@ class FakeBackend
         bestChain: h['bestChain'] as int? ?? 0,
         miss: (h['miss'] as num?)?.toDouble(),
         estimated: h['estimated'] as bool? ?? false,
+        step: h['step'] as int? ?? 1,
       );
     }
     for (final s in of('specimens')) {
@@ -3603,6 +3606,11 @@ class FakeBackend
     if (hunt.count < 0) {
       throw const ValidationFailure({
         'count': [Problem.negativeCount()],
+      });
+    }
+    if (hunt.step < 1) {
+      throw const ValidationFailure({
+        'step': [Problem.invalidData()],
       });
     }
     if (hunt.chain < 0 || hunt.bestChain < hunt.chain) {

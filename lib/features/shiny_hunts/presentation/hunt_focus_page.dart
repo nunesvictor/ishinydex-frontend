@@ -128,6 +128,7 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
         'cooldown' => unawaited(
           ref.read(huntCooldownProvider.notifier).toggle(),
         ),
+        'step' => unawaited(showHuntStep(context, hunt)),
         'edit' => unawaited(showHuntSheet(context, editing: hunt)),
         _ => unawaited(
           runHuntAction(
@@ -170,6 +171,14 @@ class _HuntFocusPageState extends ConsumerState<HuntFocusPage> {
                 ),
               ),
             ),
+          ),
+        ),
+        PopupMenuItem(
+          value: 'step',
+          child: ListTile(
+            leading: const Icon(Icons.exposure_plus_1),
+            title: Text(l10n.huntStepTitle),
+            subtitle: Text(l10n.huntStepShort(hunt.step)),
           ),
         ),
         PopupMenuItem(
