@@ -20,4 +20,19 @@ void main() {
       ),
     );
   });
+
+  // A Siri não reconhecia "iShinyDex" falado (#503): os nomes alternativos
+  // valem no lugar do nome do app nas frases dos Atalhos (#494).
+  test('o Info.plist dá à Siri nomes alternativos do app', () {
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    expect(plist, contains('<key>INAlternativeAppNames</key>'));
+    for (final name in ['Shiny Dex', 'I Shiny Dex']) {
+      expect(
+        plist,
+        matches(
+          RegExp('<key>INAlternativeAppName</key>\\s*<string>$name</string>'),
+        ),
+      );
+    }
+  });
 }

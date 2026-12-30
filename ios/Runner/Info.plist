@@ -18,6 +18,21 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>iShinyDex</string>
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Shiny Dex</string>
+			<key>INAlternativeAppNamePronunciationHint</key>
+			<string>xaini dex</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>I Shiny Dex</string>
+			<key>INAlternativeAppNamePronunciationHint</key>
+			<string>ai xaini dex</string>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

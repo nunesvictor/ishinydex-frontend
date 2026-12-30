@@ -301,6 +301,17 @@ Os títulos das ações e as frases da Siri estão em inglês no Swift, com as
 traduções em `ios/Runner/pt-BR.lproj` (`Localizable.strings` e
 `AppShortcuts.strings`).
 
+**No aparelho (teste da v2.34.0).** Num app instalado pelo BariStore, o iOS
+só cadastra as ações depois de **reiniciar o iPhone**. O +1 pelo app Atalhos
+e pelo toque duplo nas costas funcionou, com a vibração. A frase "Mais um no
+iShinyDex" falhou: a Siri não reconhece o nome falado do app. Por isso o
+`Info.plist` dá a ela nomes alternativos (`INAlternativeAppNames`: "Shiny
+Dex", #503), que valem no lugar do nome nas frases. Se a Siri ainda não
+achar, há outra suspeita: o BariStore instala o app com o identificador
+terminado no Team ID, e as frases ficam cadastradas com o original. De
+qualquer jeito, um atalho criado pela pessoa com a ação "+1 na caçada" e um
+nome próprio ("Mais um na caçada") roda pela Siri pelo nome.
+
 ## Ícone do app
 
 O ícone (identidade C · Clássico, #162: brilho vermelho de 4 pontas e um
