@@ -258,6 +258,50 @@ void main() {
       expect(native.published.last.defaultHunt, b.id);
     });
 
+    testWidgets('com o modo foco aberto, o widget não empilha outro', (
+      tester,
+    ) async {
+      final a = await hunt(1);
+      final b = await hunt(4);
+      native.launch = OpenHuntFocus(b.id);
+      await pump(tester, size: compactSize);
+      // Os detalhes abertos por cima do modo foco.
+      await tester.tap(find.byKey(const ValueKey('hunt-focus-details')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('hunt-focus-details-sheet')), findsOne);
+
+      // A mesma caçada: fecha o que está por cima e fica no mesmo.
+      native
+        ..launch = OpenHuntFocus(b.id)
+        ..notify();
+      await tester.pumpAndSettle();
+      expect(find.byType(HuntFocusPage), findsOne);
+      expect(
+        find.byKey(const ValueKey('hunt-focus-details-sheet')),
+        findsNothing,
+      );
+
+      // Outra caçada: ela toma o lugar.
+      native
+        ..launch = OpenHuntFocus(a.id)
+        ..notify();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<HuntFocusPage>(find.byType(HuntFocusPage)).huntId,
+        a.id,
+      );
+
+      // Fechar volta para a lista, sem outro modo foco embaixo.
+      await tester.tap(find.byTooltip('Sair do modo foco'));
+      await tester.pumpAndSettle();
+      expect(find.byType(HuntFocusPage), findsNothing);
+      native
+        ..launch = OpenHuntFocus(a.id)
+        ..notify();
+      await tester.pumpAndSettle();
+      expect(find.byType(HuntFocusPage), findsOne);
+    });
+
     testWidgets('Encontrei!: o cadastro do espécime', (tester) async {
       final a = await hunt(1);
       native.launch = OpenHuntFound(a.id);

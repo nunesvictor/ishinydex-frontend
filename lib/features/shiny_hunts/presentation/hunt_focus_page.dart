@@ -13,20 +13,33 @@ import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
 import 'package:ishinydex/features/specimens/presentation/specimen_labels.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// O modo foco aberto agora e de qual caçada: abrir de novo (pelo widget ou
+/// pelos Atalhos, com o app no fundo) reaproveita ele, em vez de empilhar
+/// outro igual por cima.
+({Route<void> route, int huntId})? _openFocus;
+
 /// Abre o modo foco da caçada [hunt] (#465); ela vira a última usada
-/// (#494).
-Future<void> openHuntFocus(BuildContext context, ShinyHunt hunt) {
+/// (#494). Se já há um modo foco aberto, o que estiver por cima dele fecha;
+/// sendo de outra caçada, ele dá lugar ao novo.
+Future<void> openHuntFocus(BuildContext context, ShinyHunt hunt) async {
   ProviderScope.containerOf(
     context,
     listen: false,
   ).read(lastHuntProvider.notifier).mark(hunt.id);
   // Pelo navegador de cima: cobre o app inteiro, sem a barra de navegação.
-  return Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      builder: (_) => HuntFocusPage(huntId: hunt.id),
-    ),
+  final navigator = Navigator.of(context, rootNavigator: true);
+  if (_openFocus case (:final route, :final huntId) when route.isActive) {
+    navigator.popUntil((r) => r == route);
+    if (huntId == hunt.id) return;
+    navigator.pop();
+  }
+  final route = MaterialPageRoute<void>(
+    fullscreenDialog: true,
+    builder: (_) => HuntFocusPage(huntId: hunt.id),
   );
+  _openFocus = (route: route, huntId: hunt.id);
+  await navigator.push(route);
+  if (_openFocus?.route == route) _openFocus = null;
 }
 
 /// O modo foco (#465): só a caçada, no cartão de sempre com mais espaço,
