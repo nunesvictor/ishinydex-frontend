@@ -231,6 +231,7 @@
   "syncBenefitFolder": "O app só acessa a pasta dele, em Apps; sem intermediários.",
   "syncBenefitOffline": "Funciona sem internet: sincroniza quando a conexão voltar.",
   "connectDropbox": "Conectar ao Dropbox",
+  "dropboxLoginWithCode": "Não voltou ao app? Colar o código",
   "dropboxPasteCode": "Cole o código do Dropbox",
   "dropboxPasteCodeHelp": "O login abriu no navegador. Depois de permitir o acesso, o Dropbox mostra um código: copie e cole aqui. Só precisa fazer isso ao conectar.",
   "dropboxCode": "Código",
