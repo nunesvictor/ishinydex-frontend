@@ -6,6 +6,7 @@ import 'package:ishinydex/core/router/app_router.dart';
 import 'package:ishinydex/core/theme/app_theme.dart';
 import 'package:ishinydex/core/theme/app_theme_mode.dart';
 import 'package:ishinydex/core/widgets/update_notice.dart';
+import 'package:ishinydex/features/local/presentation/opened_files_lifecycle.dart';
 import 'package:ishinydex/features/shortcuts/presentation/shortcuts_lifecycle.dart';
 import 'package:ishinydex/features/sync/presentation/sync_lifecycle.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,6 +41,8 @@ class IShinyDexApp extends ConsumerWidget {
     // (sem Dropbox neste build, não faz nada).
     // O ShortcutsLifecycle aplica o que os Atalhos do iPhone contaram com o
     // app fechado (#494) e abre o que uma ação rápida pediu (#498).
+    // O OpenedFilesLifecycle importa o arquivo aberto com o app pelo "Abrir
+    // com" (#499).
     // O UpdateNotice avisa quando sai uma versão nova com o app aberto.
     builder: (context, child) {
       // Datas e números formatados sem `locale` explícito (`DateFormat`,
@@ -48,10 +51,12 @@ class IShinyDexApp extends ConsumerWidget {
       return UpdateNotice(
         child: SyncLifecycle(
           child: ShortcutsLifecycle(
-            child: Title(
-              title: 'iShinyDex',
-              color: Theme.of(context).colorScheme.surface,
-              child: child!,
+            child: OpenedFilesLifecycle(
+              child: Title(
+                title: 'iShinyDex',
+                color: Theme.of(context).colorScheme.surface,
+                child: child!,
+              ),
             ),
           ),
         ),

@@ -20,4 +20,16 @@ void main() {
       ),
     );
   });
+
+  // O "Abrir com" do arquivo de dados e a pasta do app no Arquivos (#499).
+  test('o Info.plist abre JSON e mostra a pasta no app Arquivos', () {
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    expect(plist, contains('<string>public.json</string>'));
+    for (final key in [
+      'UIFileSharingEnabled',
+      'LSSupportsOpeningDocumentsInPlace',
+    ]) {
+      expect(plist, matches(RegExp('<key>$key</key>\\s*<true/>')));
+    }
+  });
 }

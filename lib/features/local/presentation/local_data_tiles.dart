@@ -6,6 +6,7 @@ import 'package:ishinydex/core/l10n/l10n.dart';
 import 'package:ishinydex/core/network/app_failure.dart';
 import 'package:ishinydex/core/router/app_router.dart';
 import 'package:ishinydex/features/local/local_data_providers.dart';
+import 'package:ishinydex/features/specimens/specimen_providers.dart';
 import 'package:ishinydex/features/sync/presentation/sync_page.dart';
 import 'package:ishinydex/features/sync/sync_providers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,7 +36,11 @@ class LocalDataTiles extends ConsumerWidget {
         ListTile(
           leading: const Icon(Icons.download_outlined),
           title: Text(context.l10n.exportData),
-          subtitle: Text(context.l10n.exportDataSubtitle),
+          subtitle: Text(
+            ref.watch(appFolderProvider).available
+                ? context.l10n.exportDataSubtitleFolder
+                : context.l10n.exportDataSubtitle,
+          ),
           onTap: () => _export(context, ref),
         ),
         ListTile(
@@ -49,40 +54,78 @@ class LocalDataTiles extends ConsumerWidget {
   }
 
   Future<void> _export(BuildContext context, WidgetRef ref) async {
-    final name = await ref.read(localDataActionsProvider).export();
+    final file = await ref.read(localDataActionsProvider).export();
     if (!context.mounted) return;
-    _notify(context, context.l10n.exported(name));
+    if (!file.kept) {
+      _notify(context, context.l10n.exported(file.name));
+      return;
+    }
+    // No app do iPhone, o arquivo fica na pasta do app (#499); compartilhar
+    // (salvar no Dropbox, mandar por mensagem) é um toque a mais.
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.exportedToFolder),
+          action: SnackBarAction(
+            label: context.l10n.shareFile,
+            onPressed: () => ref.read(fileSharerProvider)(
+              file.bytes,
+              name: file.name,
+              type: 'application/json',
+              origin: origin,
+            ),
+          ),
+        ),
+      );
   }
 
   Future<void> _import(BuildContext context, WidgetRef ref) async {
-    final actions = ref.read(localDataActionsProvider);
     final ({String name, Map<String, dynamic> file})? picked;
     try {
-      picked = await actions.pick();
+      picked = await ref.read(localDataActionsProvider).pick();
     } on DataFailure catch (failure) {
       if (context.mounted) _notify(context, context.failureText(failure));
       return;
     }
     if (picked == null || !context.mounted) return;
-    final merge = await showDialog<bool>(
-      context: context,
-      builder: (_) => ImportDialog(
-        name: picked!.name,
-        summary: LocalData.summarize(picked.file),
-        syncing: ref.read(syncControllerProvider).connected,
-      ),
-    );
-    if (merge == null) return;
-    await actions.import(picked.file, merge: merge);
-    if (!context.mounted) return;
-    _notify(context, context.l10n.dataImported);
-    context.go(Routes.dexes);
+    await confirmImport(context, ref, picked);
   }
 
   void _notify(BuildContext context, String message) =>
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+      notifyData(context, message);
+}
+
+/// Mostra [message] no rodapé, no lugar do aviso anterior.
+void notifyData(BuildContext context, String message) =>
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+
+/// Confirma e importa [picked] (escolhido em Ajustes ou aberto com o app
+/// pelo "Abrir com", #499); depois, avisa e volta às dexes.
+Future<void> confirmImport(
+  BuildContext context,
+  WidgetRef ref,
+  ({String name, Map<String, dynamic> file}) picked,
+) async {
+  final merge = await showDialog<bool>(
+    context: context,
+    builder: (_) => ImportDialog(
+      name: picked.name,
+      summary: LocalData.summarize(picked.file),
+      syncing: ref.read(syncControllerProvider).connected,
+    ),
+  );
+  if (merge == null) return;
+  await ref.read(localDataActionsProvider).import(picked.file, merge: merge);
+  if (!context.mounted) return;
+  notifyData(context, context.l10n.dataImported);
+  context.go(Routes.dexes);
 }
 
 /// Confirma a importação, com o resumo do arquivo; devolve `true` para
