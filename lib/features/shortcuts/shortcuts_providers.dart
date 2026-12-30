@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
 import 'package:ishinydex/core/network/app_failure.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
+import 'package:ishinydex/features/shiny_hunts/domain/shiny_odds.dart';
 import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
 import 'package:ishinydex/features/shortcuts/data/native_shortcuts.dart';
 import 'package:ishinydex/features/shortcuts/data/shortcuts_storage.dart';
@@ -71,14 +72,25 @@ List<ShinyHunt> shortcutHunts(List<ShinyHunt> hunts) => [
 String shortcutHuntName(ShinyHunt hunt) =>
     hunt.formRef?.displayName ?? 'Pokémon';
 
-/// A cópia para o lado nativo, com os textos no idioma [l10n].
+/// A cópia para o lado nativo, com os textos no idioma [l10n]. Para o
+/// widget (#485), as odds de cada caçada ([oddsOf], as do cartão) e o
+/// jogo ([gameOf]).
 ShortcutsSnapshot shortcutsSnapshot({
   required List<ShinyHunt> hunts,
   required ShortcutsSettings settings,
   required int? lastHunt,
   required bool cooldown,
   required AppLocalizations l10n,
+  HuntOdds? Function(ShinyHunt hunt)? oddsOf,
+  String? Function(ShinyHunt hunt)? gameOf,
 }) {
+  String? odds(ShinyHunt h) {
+    final odds = oddsOf?.call(h);
+    if (odds == null) return null;
+    final chance = h.chance(odds.rule, hasCharm: odds.hasCharm);
+    return chance > 0 ? oddsLabel(chance, l10n.localeName) : null;
+  }
+
   final listed = [
     for (final h in shortcutHunts(hunts))
       (
@@ -86,6 +98,9 @@ ShortcutsSnapshot shortcutsSnapshot({
         name: shortcutHuntName(h),
         count: h.count,
         unit: l10n.huntUnit(h.unit),
+        sprite: h.formRef?.spriteFor(shiny: true),
+        odds: odds(h),
+        game: gameOf?.call(h),
       ),
   ];
   return ShortcutsSnapshot(

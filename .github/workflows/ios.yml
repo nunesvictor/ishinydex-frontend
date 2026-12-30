@@ -41,6 +41,11 @@ jobs:
           --dart-define=LOCAL_DATA=true
           --dart-define=CATALOG_URL="$CATALOG_URL"
 
+      # As permissões do App Group (#485), para o widget dividir as caçadas
+      # com o app: o BariStore registra as que o app traz assinadas.
+      - name: Embutir as permissões
+        run: bash tool/ios_sign_adhoc.sh build/ios/iphoneos/Runner.app
+
       # Um .ipa é só um zip com o Runner.app dentro de uma pasta Payload/.
       - name: Empacotar .ipa
         run: |

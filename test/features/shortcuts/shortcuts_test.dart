@@ -4,6 +4,7 @@ import 'package:ishinydex/fake/fake_backend.dart';
 import 'package:ishinydex/features/shiny_hunts/data/hunt_cooldown_storage.dart';
 import 'package:ishinydex/features/shiny_hunts/data/last_hunt_storage.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
+import 'package:ishinydex/features/shiny_hunts/domain/shiny_odds.dart';
 import 'package:ishinydex/features/shiny_hunts/presentation/hunt_focus_page.dart';
 import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
 import 'package:ishinydex/features/shortcuts/data/shortcuts_storage.dart';
@@ -140,6 +141,56 @@ void main() {
       native.launch = const OpenHunts();
       final launch = await container.read(shortcutsControllerProvider).drain();
       expect(launch, const OpenHunts());
+    });
+
+    testWidgets('para o widget: sprite shiny, odds e jogo (#485)', (
+      tester,
+    ) async {
+      final ot = backend.addTrainer(
+        name: 'Ash',
+        trainerId: '1',
+        version: 'scarlet',
+      );
+      final save = await backend.createSave(trainerId: ot);
+      await backend.saveShinyHunt(
+        ShinyHunt(id: 0, form: 1, save: save.id, method: 'random', count: 10),
+      );
+      await hunt(4);
+      await pump(tester);
+      await tester.pumpAndSettle();
+
+      final [withSave, without] = native.published.last.hunts;
+      expect(withSave.game, save.game);
+      expect(withSave.sprite, contains('shiny'));
+      expect(without.odds, isNull);
+      expect(without.game, isNull);
+    });
+
+    test('as odds do widget: as do cartão; sem chance, nenhuma', () {
+      OddsRule rule(int rolls) => OddsRule(
+        method: 'm',
+        versions: const {},
+        kind: OddsKind.rolls,
+        rolls: rolls,
+        base: 100,
+      );
+      final snapshot = shortcutsSnapshot(
+        hunts: const [
+          ShinyHunt(id: 1, form: 1),
+          ShinyHunt(id: 2, form: 2),
+          ShinyHunt(id: 3, form: 3),
+        ],
+        settings: (fixedHunt: null, vibrate: true),
+        lastHunt: null,
+        cooldown: false,
+        l10n: enText,
+        oddsOf: (h) => switch (h.id) {
+          1 => (rule: rule(1), hasCharm: false),
+          2 => (rule: rule(0), hasCharm: false),
+          _ => null,
+        },
+      );
+      expect(snapshot.hunts.map((h) => h.odds), ['1/100', null, null]);
     });
 
     test('a cópia: nome, intervalo e a caçada escolhida', () {

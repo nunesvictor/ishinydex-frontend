@@ -9,6 +9,8 @@ import 'package:ishinydex/features/shiny_hunts/presentation/hunt_focus_page.dart
 import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
 import 'package:ishinydex/features/shortcuts/domain/shortcuts.dart';
 import 'package:ishinydex/features/shortcuts/shortcuts_providers.dart';
+import 'package:ishinydex/features/specimens/domain/models.dart';
+import 'package:ishinydex/features/specimens/specimen_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Liga os Atalhos (#494) e as ações rápidas (#498) à vida do app: ao
@@ -86,6 +88,7 @@ class _ShortcutsLifecycleState extends ConsumerState<ShortcutsLifecycle> {
   Widget build(BuildContext context) {
     if (_lifecycle != null) {
       final hunts = ref.watch(shinyHuntsProvider).value;
+      final saves = ref.watch(savesProvider).value ?? const <Save>[];
       if (hunts != null) {
         _publish(
           shortcutsSnapshot(
@@ -94,6 +97,9 @@ class _ShortcutsLifecycleState extends ConsumerState<ShortcutsLifecycle> {
             lastHunt: ref.watch(lastHuntProvider),
             cooldown: ref.watch(huntCooldownProvider),
             l10n: context.l10n,
+            oddsOf: ref.watch(huntOddsProvider),
+            gameOf: (hunt) =>
+                saves.where((s) => s.id == hunt.save).firstOrNull?.game,
           ),
         );
       }
