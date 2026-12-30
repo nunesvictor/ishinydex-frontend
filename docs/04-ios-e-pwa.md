@@ -320,6 +320,23 @@ traduções em `ios/Runner/pt-BR.lproj` (`Localizable.strings` e
   - Fechar a janela deixa tudo como antes.
   - "Não voltou ao app? Colar o código" (`connectWithCode`) é a reserva: o login da #420, sem a ponte.
 
+### Widget das caçadas (#485)
+O widget é uma extensão WidgetKit em Swift (`ios/HuntsWidget/`), um alvo próprio dentro do `.ipa`. O Flutter não desenha widgets do iOS. O app manda a cópia das caçadas que os Atalhos já usam, e o widget lê essa cópia.
+- **Tamanhos:**
+  - O pequeno mostra uma caçada: sprite, odds, contagem e +1. A contagem ocupa a largura toda, numa linha, e a fonte diminui sozinha (`minimumScaleFactor`).
+  - O médio mostra até três caçadas, cada uma com o seu +1, sem as odds.
+  - O da tela bloqueada só mostra a caçada; o iOS pede para desbloquear antes de um +1.
+- **Qual caçada:** por padrão, "Automática", a mesma do +1 dos Atalhos. Ao editar o widget, dá para fixar uma caçada (`WidgetConfigurationIntent`). As outras caçadas do médio vêm na ordem da lista.
+- **O espaço dividido (App Group):** o app e a extensão são processos diferentes. A cópia, as anotações do que foi contado e os sprites ficam no App Group (`Shared/HuntsShared.swift`, que entra nos dois alvos).
+  - O nome do grupo vem da chave `ALTAppGroups` do `Info.plist`, que o BariStore grava na instalação, como no teste de viabilidade (ishinydex#340).
+  - O BariStore só registra o grupo se o app chegar assinado com a permissão. O build faz uma assinatura ad hoc (sem certificado) com os `.entitlements` (`tool/ios_sign_adhoc.sh`), e o BariStore assina de novo.
+  - Sem o grupo (instalado por outro caminho), o widget avisa, e os Atalhos continuam usando o UserDefaults do app.
+- **O +1:** é um botão interativo do iOS 17 (`Button(intent:)`), que roda na extensão sem abrir o app. Ele soma na cópia e anota, com o mesmo intervalo dos Atalhos. O app aplica as anotações quando abre ou volta para a frente, pelo caminho de sempre. Na extensão não há vibração.
+- **Os sprites:** o widget não deve baixar nada. Ao receber a cópia, o app baixa o sprite shiny de cada caçada, reduz para 120 px e o guarda no grupo.
+- **Abrir o app:** tocar fora do +1 abre `ishinydex://focus/<id>`, e sem caçada abre `ishinydex://hunts`. O Swift (`ShortcutsBridge`) transforma o endereço no mesmo destino das ações rápidas. O esquema está no `Info.plist`, com o `FlutterDeepLinkingEnabled` desligado para o Flutter não tratar o endereço como rota.
+- **Redesenhar:** o app pede (`WidgetCenter.reloadAllTimelines`) quando a cópia muda; depois de um +1 do widget, o iOS redesenha sozinho.
+- **O alvo no Xcode:** criado com o `xcodeproj` (Ruby), como os arquivos Swift. Ele é iOS 17 (o app continua iOS 15). A cópia da extensão para `PlugIns` fica antes do "Thin Binary" do Flutter; depois dele, o Xcode acusa um ciclo.
+
 ## Ícone do app
 
 O ícone (identidade C · Clássico, #162: brilho vermelho de 4 pontas e um
