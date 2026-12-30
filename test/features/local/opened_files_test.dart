@@ -2,9 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ishinydex/core/web/share_outcome.dart';
@@ -16,6 +14,7 @@ import 'package:ishinydex/features/local/data/opened_files.dart';
 import 'package:ishinydex/features/local/local_data_providers.dart';
 import 'package:ishinydex/features/local/presentation/local_data_tiles.dart';
 import 'package:ishinydex/features/specimens/specimen_providers.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/helpers.dart';
 
