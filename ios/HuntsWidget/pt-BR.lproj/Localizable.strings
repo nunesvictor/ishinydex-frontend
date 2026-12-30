@@ -3,6 +3,7 @@
 "Automatic" = "Automática";
 "Automatic: the same hunt as the Shortcuts +1 (the last one used, or the one fixed in Settings › Shortcuts and Siri)." = "Automática: a mesma do +1 dos Atalhos (a última usada, ou a fixa em Ajustes › Atalhos e Siri).";
 "Add one to hunt" = "+1 na caçada";
+"Count encounters in" = "Contar encontros na caçada";
 "Count encounters of a hunt in progress without opening the app." = "Conte os encontros de uma caçada em andamento sem abrir o app.";
 "Install iShinyDex through BariStore and open the app once." = "Instale o iShinyDex pelo BariStore e abra o app uma vez.";
 "Open iShinyDex once first." = "Abra o iShinyDex uma vez antes.";

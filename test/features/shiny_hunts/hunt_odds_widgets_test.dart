@@ -366,7 +366,8 @@ void main() {
     expect(preview(), '1/683');
     // Mais de 4: lista.
     await tap(tester, find.byKey(const ValueKey('field-hunt-mod-battled')));
-    await tap(tester, find.text('5').last);
+    // O 5 da lista, não o do passo do +1 (#509).
+    await tap(tester, find.text('5').hitTestable().last);
     expect(preview(), '1/373');
     await tap(tester, find.text('Salvar'));
     expect((await hunt(editing.id)).modifiers, {'sparkling': 3, 'battled': 5});

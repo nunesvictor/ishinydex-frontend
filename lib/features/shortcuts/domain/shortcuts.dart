@@ -92,6 +92,9 @@ typedef ShortcutHunt = ({
   String? sprite,
   String? odds,
   String? game,
+
+  /// O passo do +1 (#509): o +1 do widget e dos Atalhos soma ele.
+  int step,
 });
 
 /// Os textos que o lado nativo mostra, já no idioma do app. `{name}`,
@@ -147,6 +150,7 @@ class ShortcutsSnapshot {
           'sprite': h.sprite,
           'odds': h.odds,
           'game': h.game,
+          'step': h.step,
         },
     ],
     'texts': {
