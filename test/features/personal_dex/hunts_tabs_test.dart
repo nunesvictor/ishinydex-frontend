@@ -125,7 +125,9 @@ void main() {
     tester,
   ) async {
     final backend = await _backend(active: 2, paused: 1);
-    final paused = (await backend.fetchShinyHunts()).last;
+    final paused = (await backend.fetchShinyHunts()).firstWhere(
+      (h) => h.paused,
+    );
     await _pump(tester, backend);
     await tester.tap(find.text('Pausadas'));
     await tester.pumpAndSettle();

@@ -467,6 +467,12 @@ do sync: ele junta por registro, então dois aparelhos que contam a mesma
 caçada no mesmo dia ficam com o registro do último a sincronizar (a contagem
 da caçada não se perde). Pelo arquivo novo, o schema foi para 11.
 
+**Ordem das caçadas** (#514): o `fetchShinyHunts` devolve da última
+atividade para a mais antiga (o último toque do registro, o cronômetro, a
+pausa ou o início; no empate, a mais nova). A lista Em andamento, o widget
+e os Atalhos leem essa mesma lista, então ficam na mesma ordem; na lista, o
+cronômetro rodando e a caçada retomada continuam no topo.
+
 No PWA, o navegador solta a tela acesa quando o app vai para o fundo, e o
 `wakelock_plus` (o NoSleep.js por baixo) não a pede de volta: ele esquece que
 tinha uma. Por isso, a tela de foco ouve a volta ao app

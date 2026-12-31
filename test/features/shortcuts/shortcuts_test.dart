@@ -189,7 +189,8 @@ void main() {
       await pump(tester);
       await tester.pumpAndSettle();
 
-      final [withSave, without] = native.published.last.hunts;
+      // A mais nova primeiro (#514).
+      final [without, withSave] = native.published.last.hunts;
       expect(withSave.game, save.game);
       expect(withSave.sprite, contains('shiny'));
       expect(without.odds, isNull);
@@ -342,19 +343,21 @@ void main() {
         await tester.tap(find.text('Atalhos e Siri'));
         await tester.pumpAndSettle();
         expect(find.byType(ShortcutsSettingsPage), findsOne);
-        final aName = native.published.last.hunts.first.name;
-        final bName = native.published.last.hunts.last.name;
-        // Sem caçada usada, a primeira.
-        expect(find.text('Agora: $aName'), findsOne);
+        String name(ShinyHunt h) =>
+            native.published.last.hunts.firstWhere((s) => s.id == h.id).name;
+        final aName = name(a);
+        final bName = name(b);
+        // Sem caçada usada, a primeira: a de atividade mais recente (#514).
+        expect(find.text('Agora: $bName'), findsOne);
 
-        await tester.tap(find.text(bName));
+        await tester.tap(find.text(aName));
         await tester.pumpAndSettle();
-        expect(await storage.read(), (fixedHunt: b.id, vibrate: true));
-        expect(native.published.last.defaultHunt, b.id);
+        expect(await storage.read(), (fixedHunt: a.id, vibrate: true));
+        expect(native.published.last.defaultHunt, a.id);
 
         await tester.tap(find.text('A última usada'));
         await tester.pumpAndSettle();
-        expect(native.published.last.defaultHunt, a.id);
+        expect(native.published.last.defaultHunt, b.id);
 
         await tester.tap(find.text('Vibrar a cada +1'));
         await tester.pumpAndSettle();
