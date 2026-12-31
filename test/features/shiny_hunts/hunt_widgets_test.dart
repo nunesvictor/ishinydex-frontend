@@ -305,10 +305,10 @@ void main() {
     // A folha do card (#243): "Agora não" fecha.
     expect(find.text('Shiny registrado!'), findsOne);
     await tap(tester, find.text('Agora não'));
-    expect((await backend.fetchShinyHunts()).map((h) => h.id), [
-      counter.id,
-      running.id,
-    ]);
+    expect(
+      (await backend.fetchShinyHunts()).map((h) => h.id),
+      unorderedEquals([counter.id, running.id]),
+    );
   });
 
   testWidgets('lado a lado: as ações na mesma altura (#397)', (tester) async {

@@ -3633,10 +3633,29 @@ class FakeBackend
 
   // ---- ShinyHuntRepository ----
 
+  /// Da última atividade para a mais antiga, como o widget e os Atalhos
+  /// (#514): o último toque do registro das sessões (#508), o cronômetro,
+  /// a pausa ou o início. No empate, a mais nova primeiro.
   @override
   Future<List<ShinyHunt>> fetchShinyHunts() async {
     await _delay();
-    return [..._hunts.values]..sort((a, b) => a.id.compareTo(b.id));
+    final last = <int, DateTime>{};
+    for (final log in _huntLogs.values) {
+      if (log.events.isEmpty) continue;
+      final at = log.day.add(Duration(seconds: log.events.last[0]));
+      final seen = last[log.hunt];
+      if (seen == null || at.isAfter(seen)) last[log.hunt] = at;
+    }
+    DateTime activity(ShinyHunt h) => [
+      ?last[h.id],
+      ?h.runningSince,
+      ?h.pausedAt,
+      ?h.startedAt,
+    ].fold(DateTime(0), (a, b) => b.isAfter(a) ? b : a);
+    return [..._hunts.values]..sort((a, b) {
+      final byActivity = activity(b).compareTo(activity(a));
+      return byActivity != 0 ? byActivity : b.id.compareTo(a.id);
+    });
   }
 
   /// Valida a forma, o save e a contagem; só um cronômetro rodando.

@@ -245,7 +245,7 @@ void main() {
   testWidgets('cronômetro: sem ritmo; sem regra: só o ritmo; sem chance: —', (
     tester,
   ) async {
-    await add(const ShinyHunt(id: 0, form: 1, unit: 'hours'));
+    final timer = await add(const ShinyHunt(id: 0, form: 1, unit: 'hours'));
     final sr = await add(
       ShinyHunt(id: 0, form: 2, save: saveId, method: 'sr', unit: 'resets'),
     );
@@ -263,20 +263,18 @@ void main() {
       expect(find.byType(HuntFocusPage), findsOne);
     }
 
-    // A ordem da lista: a do cronômetro primeiro.
-    final ids = [
+    // A posição da caçada na lista agora: o +1 muda a ordem (#514).
+    int at(int huntId) => [
       for (final e in tester.widgetList<Card>(find.byType(Card)))
         (e.key! as ValueKey<String>).value,
-    ];
-    await open(
-      ids.indexOf('hunt-card-${(await backend.fetchShinyHunts()).first.id}'),
-    );
+    ].indexOf('hunt-card-$huntId');
+    await open(at(timer.id));
     expect(find.byKey(const ValueKey('hunt-pace-measuring')), findsNothing);
     expect(find.byKey(const ValueKey('hunt-pace')), findsNothing);
     await tap(tester, find.byTooltip('Leave focus mode'));
 
     Future<void> paced(int huntId) async {
-      await open(ids.indexOf('hunt-card-$huntId'));
+      await open(at(huntId));
       expect(find.text('Pace: measuring…'), findsOne);
       for (var i = 0; i < 4; i++) {
         now = now.add(const Duration(seconds: 10));
