@@ -336,6 +336,15 @@ class _Connected extends ConsumerWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(context.l10n.syncWhen, style: theme.textTheme.bodySmall),
+                if (state.lastBackground case final last?) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    context.l10n.syncInBackground(
+                      describeLastSync(context.l10n, last, DateTime.now()),
+                    ),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
                 const SizedBox(height: 12),
                 FilledButton.tonal(
                   onPressed: state.phase == SyncPhase.syncing
