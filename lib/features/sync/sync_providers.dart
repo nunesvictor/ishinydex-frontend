@@ -10,6 +10,7 @@ import 'package:ishinydex/core/router/app_router.dart';
 import 'package:ishinydex/core/web/browser.dart' as browser;
 import 'package:ishinydex/features/local/data/local_data_storage.dart';
 import 'package:ishinydex/features/local/local_data_providers.dart';
+import 'package:ishinydex/features/sync/data/background_sync.dart';
 import 'package:ishinydex/features/sync/data/dropbox_client.dart';
 import 'package:ishinydex/features/sync/data/native_login.dart';
 import 'package:ishinydex/features/sync/data/sync_session.dart';
@@ -65,6 +66,17 @@ Future<String> deviceId(LocalDataStorage storage, {Random? random}) async {
   return id;
 }
 
+/// O sync em segundo plano do iOS (#500).
+final backgroundSyncProvider = Provider<BackgroundSync>(
+  (ref) => backgroundSyncFor(web: kIsWeb, platform: defaultTargetPlatform),
+);
+
+/// Quando foi o último sync em segundo plano que deu certo (#500), para a
+/// tela de Sincronização.
+final backgroundSyncStorageProvider = Provider<LocalDataStorage>(
+  (ref) => const PrefsLocalDataStorage(key: 'ishinydex.sync.background'),
+);
+
 final syncSessionStoreProvider = Provider<SyncSessionStore>(
   (ref) => SyncSessionStore(const PrefsLocalDataStorage(key: 'ishinydex.sync')),
 );
@@ -100,6 +112,7 @@ class SyncState {
     this.firstSync,
     this.pulls = 0,
     this.awaitingCode = false,
+    this.lastBackground,
   });
 
   final SyncPhase phase;
@@ -120,6 +133,9 @@ class SyncState {
   /// código que a pessoa cola ([SyncController.pasteCode]).
   final bool awaitingCode;
 
+  /// O último sync em segundo plano que deu certo (#500).
+  final DateTime? lastBackground;
+
   SyncState copyWith({
     SyncPhase? phase,
     String? account,
@@ -127,6 +143,7 @@ class SyncState {
     Problem? error,
     FirstSyncChoice? firstSync,
     int? pulls,
+    DateTime? lastBackground,
   }) => SyncState(
     phase: phase ?? this.phase,
     account: account ?? this.account,
@@ -136,6 +153,7 @@ class SyncState {
     firstSync: firstSync,
     pulls: pulls ?? this.pulls,
     awaitingCode: awaitingCode,
+    lastBackground: lastBackground ?? this.lastBackground,
   );
 }
 
@@ -238,11 +256,13 @@ class SyncController extends Notifier<SyncState> {
       return;
     }
     ref.read(localDataProvider)!.onChanged = _onLocalChange;
+    final background = await ref.read(backgroundSyncStorageProvider).read();
     state = SyncState(
       phase: SyncPhase.idle,
       account: session.account,
       lastSync: session.lastSync,
       connected: true,
+      lastBackground: background == null ? null : DateTime.tryParse(background),
     );
     if (connecting) {
       ref.read(routerProvider).go(Routes.sync);
@@ -455,6 +475,19 @@ class SyncController extends Notifier<SyncState> {
     } finally {
       _running = false;
     }
+  }
+
+  /// O pedido do iOS, com o app em segundo plano (#500): um sync, e o
+  /// horário dele se deu certo. Desconectado, não há o que fazer (e conta
+  /// como falha, para o iOS não insistir).
+  Future<bool> syncInBackground() async {
+    if (!state.connected) return false;
+    await sync();
+    if (state.phase != SyncPhase.idle) return false;
+    final now = DateTime.now();
+    await ref.read(backgroundSyncStorageProvider).write(now.toIso8601String());
+    state = state.copyWith(lastBackground: now);
+    return true;
   }
 
   Future<DropboxClient> _clientFor() async => _client ??= DropboxClient(

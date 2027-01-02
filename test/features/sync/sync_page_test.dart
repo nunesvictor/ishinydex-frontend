@@ -12,6 +12,7 @@ import 'package:ishinydex/features/local/data/local_data_storage.dart';
 import 'package:ishinydex/features/local/data/local_store.dart';
 import 'package:ishinydex/features/local/local_data_providers.dart';
 import 'package:ishinydex/features/local/presentation/local_data_tiles.dart';
+import 'package:ishinydex/features/sync/data/background_sync.dart';
 import 'package:ishinydex/features/sync/data/native_login.dart';
 import 'package:ishinydex/features/sync/data/sync_session.dart';
 import 'package:ishinydex/features/sync/presentation/sync_page.dart';
@@ -64,8 +65,22 @@ class _FakeNativeLogin implements NativeLogin {
   }
 }
 
+/// O iOS dos testes: guarda o pedido, que o teste roda como se o iOS
+/// tivesse acordado o app (#500).
+class _FakeBackgroundSync implements BackgroundSync {
+  Future<bool> Function()? run;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<void> listen(Future<bool> Function() run) async => this.run = run;
+}
+
 void main() {
   late FakeDropbox dropbox;
+  late _FakeBackgroundSync background;
+  late InMemoryLocalDataStorage backgroundTimes;
   late _FakeBrowser browser;
   late SyncSessionStore sessions;
   late InMemoryLocalDataStorage devices;
@@ -74,6 +89,8 @@ void main() {
 
   setUp(() {
     dropbox = FakeDropbox();
+    background = _FakeBackgroundSync();
+    backgroundTimes = InMemoryLocalDataStorage();
     browser = _FakeBrowser();
     sessions = SyncSessionStore(InMemoryLocalDataStorage());
     devices = InMemoryLocalDataStorage();
@@ -106,6 +123,8 @@ void main() {
         syncDioProvider.overrideWithValue(dropbox.dio()),
         browserProvider.overrideWithValue(browser),
         deviceStorageProvider.overrideWithValue(devices),
+        backgroundSyncProvider.overrideWithValue(background),
+        backgroundSyncStorageProvider.overrideWithValue(backgroundTimes),
       ],
     );
     // O start() roda numa microtask, depois do primeiro quadro.
@@ -649,6 +668,55 @@ void main() {
       ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
     expect(find.text(_pulled), findsNothing);
+  });
+
+  testWidgets('o iOS acorda o app: sincroniza e mostra quando (#500)', (
+    tester,
+  ) async {
+    await connected();
+    await pumpApp(tester);
+    await openSync(tester);
+    expect(find.textContaining('segundo plano'), findsNothing);
+    dropbox.put(otherDevice());
+
+    final ok = await tester.runAsync(background.run!);
+    await tester.pumpAndSettle();
+
+    expect(ok, isTrue);
+    expect([
+      for (final t in await backend.fetchTrainers()) t.name,
+    ], contains('Misty'));
+    expect(await backgroundTimes.read(), isNotNull);
+    expect(
+      find.text('Último sync em segundo plano: agora há pouco'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('sync em segundo plano: guardado entre aberturas, em inglês', (
+    tester,
+  ) async {
+    await connected();
+    await backgroundTimes.write(DateTime.now().toIso8601String());
+    await pumpApp(tester, language: AppLanguage.en);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sync'));
+    await tester.pumpAndSettle();
+    expect(find.text('Last background sync: just now'), findsOneWidget);
+  });
+
+  testWidgets('sync em segundo plano sem conexão ou com falha: não', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    expect(await tester.runAsync(background.run!), isFalse);
+
+    await connected();
+    dropbox.offline = true;
+    await pumpApp(tester);
+    expect(await tester.runAsync(background.run!), isFalse);
+    expect(await backgroundTimes.read(), isNull);
   });
 
   testWidgets('puxar a lista de dexes sincroniza', (tester) async {

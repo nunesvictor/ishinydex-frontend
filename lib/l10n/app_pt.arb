@@ -221,6 +221,7 @@
   "syncOffline": "Sem conexão · sincroniza quando voltar",
   "syncFailed": "Não foi possível sincronizar",
   "syncDone": "Sincronizado {when}",
+  "syncInBackground": "Último sync em segundo plano: {when}",
   "syncConnected": "Conectada",
   "syncTitle": "Sincronização",
   "syncLocalOnly": "Seus dados estão só neste aparelho. Faça backups em \"Exportar dados\", ou ligue a sincronização.",

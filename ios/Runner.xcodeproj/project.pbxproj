@@ -14,6 +14,7 @@
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		41E56FD1292B7167E0AC17B7 /* LoginBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FB990306DA9EC7C7826B43D /* LoginBridge.swift */; };
+		B5C0A7D12F1E4A0B00D5E500 /* BackgroundSyncBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5C0A7D22F1E4A0B00D5E500 /* BackgroundSyncBridge.swift */; };
 		51D6F3CBA7B223594175182D /* HuntsShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46709671056C77A15B0D251B /* HuntsShared.swift */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		77013559894F223FF3D227DA /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6A27C75FA565439EBC7D3706 /* Foundation.framework */; };
@@ -88,6 +89,7 @@
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		8FB990306DA9EC7C7826B43D /* LoginBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LoginBridge.swift; sourceTree = "<group>"; };
+		B5C0A7D22F1E4A0B00D5E500 /* BackgroundSyncBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackgroundSyncBridge.swift; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
 		97C146EE1CF9000F007C117D /* Runner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Runner.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -212,6 +214,7 @@
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				0474F9DB9E216E8063A451C6 /* FilesBridge.swift */,
 				8FB990306DA9EC7C7826B43D /* LoginBridge.swift */,
+				B5C0A7D22F1E4A0B00D5E500 /* BackgroundSyncBridge.swift */,
 				506E4C4BBFA901D832FA0A08 /* Runner.entitlements */,
 			);
 			path = Runner;
@@ -424,6 +427,7 @@
 				A1B2C3D4E5F6000000494000 /* ShortcutsBridge.swift in Sources */,
 				981247CF4483CA124B4E3C60 /* FilesBridge.swift in Sources */,
 				41E56FD1292B7167E0AC17B7 /* LoginBridge.swift in Sources */,
+				B5C0A7D12F1E4A0B00D5E500 /* BackgroundSyncBridge.swift in Sources */,
 				1C04229BEEF2BA90C395AC29 /* HuntsShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

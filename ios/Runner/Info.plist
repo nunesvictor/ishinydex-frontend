@@ -12,6 +12,14 @@
 	     chave, o app sideloaded cai num grupo com o nome de quem assina. -->
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>dev.nunesvictor.ishinydex.sync</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

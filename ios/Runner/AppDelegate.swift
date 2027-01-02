@@ -7,6 +7,8 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // O sync em segundo plano (#500): BackgroundSyncBridge.swift.
+    BackgroundSyncBridge.registerTask()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -23,6 +25,9 @@ import UIKit
     // O login do Dropbox na janela do iOS (#421): LoginBridge.swift.
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "LoginBridge") {
       LoginBridge.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BackgroundSyncBridge") {
+      BackgroundSyncBridge.register(with: registrar)
     }
   }
 }

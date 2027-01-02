@@ -269,6 +269,8 @@
   "syncFailed": "Couldn't sync",
   "syncDone": "Synced {when}",
   "@syncDone": {"placeholders": {"when": {"type": "String", "example": "just now"}}},
+  "syncInBackground": "Last background sync: {when}",
+  "@syncInBackground": {"placeholders": {"when": {"type": "String", "example": "today at 09:12"}}},
   "syncConnected": "Connected",
   "syncTitle": "Sync",
   "syncLocalOnly": "Your data is only on this device. Back it up with \"Export data\", or turn on sync.",
