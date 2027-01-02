@@ -350,6 +350,15 @@ Só nas caçadas por tempo, por decisão do usuário: nas de toque, a pessoa est
 - **Tocar fora do botão** abre `ishinydex://focus/<id>`, o modo foco da caçada.
 - **Limites do iOS:** a atividade dura até 8 h ativa e 12 h na tela bloqueada. Depois disso o iOS a encerra, mas o cronômetro da caçada segue correndo no app. O `Info.plist` tem `NSSupportsLiveActivities`, e a pessoa pode desligar as Live Activities em Ajustes do iPhone.
 
+### Busca do iPhone (Spotlight, #501)
+
+Todas as formas do catálogo aparecem na busca do iPhone (puxar a tela inicial para baixo): o nome, o número ("0133" também acha) e como a forma está para você: "Caçada aberta: 842 encontros", "Tenho o shiny" ou "Falta na PersonalDex".
+
+- **Tocar num resultado** abre o modo foco da caçada ativa da forma, se houver; senão, a espécie no Pokédex com a ficha da forma por cima.
+- **O índice fica em dia sozinho:** o app manda a lista quando o catálogo, as formas que você tem, as caçadas ou o idioma mudam (com o app aberto). O lado nativo guarda um resumo (SHA-256) da última lista e só refaz o índice se ela mudou.
+- **Como funciona:** `lib/features/spotlight/` monta as linhas; `ios/Runner/SpotlightBridge.swift` usa o Core Spotlight (`CSSearchableIndex`). O toque chega à cena como um `NSUserActivity` (`ShortcutsBridge.swift`), que vira o `form:<id>` das ações rápidas.
+- Sem sprite no resultado: o iOS mostra o ícone do app. Baixar ~1.500 sprites só para o índice não compensa.
+
 ## Ícone do app
 
 O ícone (identidade C · Clássico, #162: brilho vermelho de 4 pontas e um
