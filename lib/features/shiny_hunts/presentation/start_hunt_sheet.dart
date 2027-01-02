@@ -18,23 +18,41 @@ import 'package:ishinydex/features/specimens/specimen_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Abre a folha "Começar caçada" da [form], ou "Editar caçada" de [editing].
-/// Devolve a caçada gravada, ou `null` se desistiu.
+/// O guia "Como caçar" (#476) já manda o [save] e o [method]. Devolve a
+/// caçada gravada, ou `null` se desistiu.
 Future<ShinyHunt?> showHuntSheet(
   BuildContext context, {
   FormRef? form,
   ShinyHunt? editing,
+  int? save,
+  String? method,
 }) => showModalBottomSheet<ShinyHunt>(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
-  builder: (_) => HuntSheet(form: form ?? editing!.formRef!, editing: editing),
+  builder: (_) => HuntSheet(
+    form: form ?? editing!.formRef!,
+    editing: editing,
+    save: save,
+    method: method,
+  ),
 );
 
 class HuntSheet extends ConsumerStatefulWidget {
-  const HuntSheet({required this.form, this.editing, super.key});
+  const HuntSheet({
+    required this.form,
+    this.editing,
+    this.save,
+    this.method,
+    super.key,
+  });
 
   final FormRef form;
   final ShinyHunt? editing;
+
+  /// O save e o método já escolhidos, ao começar pelo guia (#476).
+  final int? save;
+  final String? method;
 
   @override
   ConsumerState<HuntSheet> createState() => _HuntSheetState();
@@ -47,6 +65,17 @@ class _HuntSheetState extends ConsumerState<HuntSheet> {
         id: 0,
         form: widget.form.id,
         startedAt: ref.read(shinyHuntActionsProvider).today(),
+        save: widget.save,
+        method: widget.method,
+        // A unidade do método (horas, ovos...), como ao escolhê-lo.
+        unit:
+            ref
+                .read(shinyMethodsProvider)(null)
+                .where((m) => m.id == widget.method)
+                .firstOrNull
+                ?.units
+                .firstOrNull ??
+            'encounters',
       );
   bool _saving = false;
   String? _error;
@@ -223,7 +252,21 @@ class _HuntSheetState extends ConsumerState<HuntSheet> {
     Save? saveOf(Choice c) => saves.where((s) => '${s.id}' == c.value).first;
     final methodsFor = ref.watch(shinyMethodsProvider);
     // Só pelo HOME, por ovo (#314): os métodos de ovo.
-    final methods = methodsFor(save?.trainer.version, formId: target.id);
+    final offered = methodsFor(save?.trainer.version, formId: target.id);
+    // Só os que valem para a forma no jogo (#476); o catálogo sem dados
+    // para ela não filtra.
+    final allowed = ref.watch(huntMethodsOfProvider)(
+      target.id,
+      save?.trainer.version,
+    );
+    final fitting = allowed == null
+        ? offered
+        : [
+            for (final m in offered)
+              if (allowed.contains(m.id)) m,
+          ];
+    final methods = fitting.isEmpty ? offered : fitting;
+    final hidden = offered.length - methods.length;
     final method = methodsFor(null)
         .where((m) => m.id == _hunt.method)
         .firstOrNull;
@@ -359,6 +402,16 @@ class _HuntSheetState extends ConsumerState<HuntSheet> {
                     ),
                   );
                 },
+              ),
+            if (hidden > 0 && save != null)
+              Text(
+                context.l10n.huntMethodsHidden(
+                  hidden,
+                  save.game,
+                  target.displayName,
+                ),
+                key: const ValueKey('hunt-methods-hidden'),
+                style: theme.textTheme.bodySmall,
               ),
             if (rule != null) ...[
               for (final m in rule.visibleModifiers(_hunt.modifiers))

@@ -19,6 +19,8 @@ class Catalog {
     required this.version,
     required this.movesFile,
     required this._groupVersions,
+    required this.encountersFile,
+    required this._huntMethods,
     required this.defaultDex,
     required this.options,
     required this.versions,
@@ -189,6 +191,16 @@ class Catalog {
     return Catalog._(
       version: json['version'] as String,
       movesFile: json['movesFile'] as String?,
+      encountersFile: json['encountersFile'] as String?,
+      huntMethods: {
+        for (final MapEntry(:key, :value)
+            in ((json['huntMethods'] as Map?) ?? const {}).entries)
+          ?int.tryParse('$key'): {
+            for (final MapEntry(key: version, value: methods)
+                in (value as Map).entries)
+              '$version': [for (final m in methods as List) '$m'],
+          },
+      },
       groupVersions: {for (final g in groups) g.name: g.versions},
       defaultDex: [for (final id in json['defaultDex'] as List) id as int],
       options: SpecimenOptions(
@@ -610,6 +622,29 @@ class Catalog {
     return all;
   }
 
+  /// Os métodos de caça que valem para a forma [formId] no jogo [version]
+  /// (os ids de [shinyMethods], #476), pelos encontros do jogo e pelos ovos.
+  /// `null` quando o catálogo não diz: catálogo antigo, sem jogo, forma sem
+  /// Pokémon, ou o Pokémon sem dados naquele jogo (GO, Champions, só por
+  /// troca). Aí nada se filtra.
+  List<String>? huntMethodsOf(int formId, String? version) {
+    if (version == null) return null;
+    final pokemon = _forms[formId]?.pokemon;
+    return pokemon == null ? null : _huntMethods[pokemon]?[version];
+  }
+
+  /// Os jogos com métodos de caça para a forma [formId] (#476), na ordem
+  /// do catálogo: por versão, os ids dos métodos.
+  Map<String, List<String>> huntMethodsByVersion(int formId) =>
+      switch (_forms[formId]?.pokemon) {
+        final pokemon? => _huntMethods[pokemon] ?? const {},
+        null => const {},
+      };
+
+  /// O Pokémon (a variedade) da forma [formId], para achar os encontros no
+  /// `encountersFile`.
+  int? pokemonOfForm(int formId) => _forms[formId]?.pokemon;
+
   /// O jogo [version] só aceita a forma pelo HOME, e ela só se caça lá por
   /// ovo (o Phione no Scarlet/Violet, #314).
   bool onlyByEgg(int formId, String? version) =>
@@ -624,6 +659,13 @@ class Catalog {
   /// O arquivo dos golpes (`moves-AAAA.MM.DD.json`, backend#134), ao lado do
   /// catálogo; `null` em catálogo antigo (sem a aba Golpes).
   final String? movesFile;
+
+  /// O arquivo dos encontros (`encounters-AAAA.MM.DD.json`, backend#153),
+  /// ao lado do catálogo; o guia "Como caçar" o baixa só quando abre.
+  final String? encountersFile;
+
+  /// Por id de Pokémon e versão, os métodos de caça (backend#153).
+  final Map<int, Map<String, List<String>>> _huntMethods;
 
   /// As versões de cada grupo (`scarlet-violet` → `scarlet`, `violet`).
   final Map<String, List<String>> _groupVersions;

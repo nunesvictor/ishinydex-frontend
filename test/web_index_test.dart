@@ -118,13 +118,26 @@ void main() {
     expect(sw, contains("if (request.method !== 'GET') return;"));
   });
 
-  test('golpes (#36): cache primeiro, num cache que fica entre versões', () {
+  test('golpes (#36) e encontros (#476): cache primeiro, num cache que fica '
+      'entre versões', () {
     final sw = File('web/sw.js').readAsStringSync();
     // O arquivo dos golpes, pelo nome versionado, vai para o próprio cache.
     expect(sw, contains("const MOVES_CACHE = 'ishinydex-moves';"));
     expect(sw, contains(r'/\/catalog\/moves-[^/]+\.json$/'));
-    expect(sw, contains('event.respondWith(movesFirst(request));'));
-    final moves = sw.substring(sw.indexOf('async function movesFirst'));
+    expect(
+      sw,
+      contains('event.respondWith(catalogFileFirst(MOVES_CACHE, request));'),
+    );
+    // Os encontros, noutro cache: guardar um não apaga o outro.
+    expect(sw, contains("const ENCOUNTERS_CACHE = 'ishinydex-encounters';"));
+    expect(sw, contains(r'/\/catalog\/encounters-[^/]+\.json$/'));
+    expect(
+      sw,
+      contains(
+        'event.respondWith(catalogFileFirst(ENCOUNTERS_CACHE, request));',
+      ),
+    );
+    final moves = sw.substring(sw.indexOf('async function catalogFileFirst'));
     expect(moves, contains('const hit = await cache.match(request);'));
     expect(moves, contains('if (hit) return hit;'));
     // Guardar o novo apaga os dos catálogos anteriores.

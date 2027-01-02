@@ -60,6 +60,9 @@ sealed class Problem with _$Problem {
 
   // Registro da caçada no espécime.
   const factory Problem.unknownHuntMethod() = UnknownHuntMethodProblem;
+
+  /// O método não vale para a forma no jogo do save (#476).
+  const factory Problem.methodNotForForm() = MethodNotForFormProblem;
   const factory Problem.huntCountNotPositive() = HuntCountNotPositiveProblem;
   const factory Problem.huntUnitNotOfMethod() = HuntUnitNotOfMethodProblem;
   const factory Problem.huntStartAfterCapture() = HuntStartAfterCaptureProblem;

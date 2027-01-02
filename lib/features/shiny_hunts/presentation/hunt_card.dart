@@ -894,6 +894,25 @@ class _HuntCardState extends ConsumerState<HuntCard>
           child: child,
         );
 
+  /// O nome do método da caçada, se ele não vale para a forma no jogo do
+  /// save (#476); `null` se vale ou se o catálogo não diz.
+  String? _methodNotFit(ShinyHunt hunt, Save save) {
+    final id = hunt.method;
+    if (id == null) return null;
+    final allowed = ref.watch(huntMethodsOfProvider)(
+      hunt.form,
+      save.trainer.version,
+    );
+    if (allowed == null || allowed.contains(id)) return null;
+    final method = ref
+        .watch(shinyMethodsProvider)(null)
+        .where((m) => m.id == id)
+        .firstOrNull;
+    return method == null
+        ? id
+        : context.catalogText(method.label, method.labels);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -982,6 +1001,19 @@ class _HuntCardState extends ConsumerState<HuntCard>
                   ),
               ],
             ),
+            // O método deixou de valer para a forma no jogo (#476): a
+            // caçada continua como está, com o aviso e a troca.
+            if (!hunt.paused && save != null)
+              if (_methodNotFit(hunt, save) case final method?)
+                _MethodWarning(
+                  text: context.l10n.huntMethodNotFit(
+                    method,
+                    hunt.formRef?.displayName ?? 'Pokémon',
+                    save.game,
+                  ),
+                  onChange: () =>
+                      unawaited(showHuntSheet(context, editing: hunt)),
+                ),
             if (odds != null && !hunt.paused)
               HuntOddsPanel(
                 hunt: hunt,
@@ -1131,6 +1163,60 @@ class _HuntCardState extends ConsumerState<HuntCard>
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// O aviso de um método que não vale mais para a forma (#476), com o
+/// "Trocar método", que abre a edição.
+class _MethodWarning extends StatelessWidget {
+  const _MethodWarning({required this.text, required this.onChange});
+
+  final String text;
+  final VoidCallback onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      key: const ValueKey('hunt-method-warning'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 4),
+      decoration: BoxDecoration(
+        color: scheme.tertiaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              Icon(
+                Icons.info_outline,
+                size: 20,
+                color: scheme.onTertiaryContainer,
+              ),
+              Expanded(
+                child: Text(
+                  text,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onTertiaryContainer,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: onChange,
+              child: Text(context.l10n.huntChangeMethod),
+            ),
+          ),
+        ],
       ),
     );
   }

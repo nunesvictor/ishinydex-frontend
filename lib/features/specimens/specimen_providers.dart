@@ -123,6 +123,14 @@ final shinyMethodsProvider =
           const [];
     });
 
+/// Os métodos de caça que valem para a forma no jogo (#476); `null` quando
+/// o catálogo não diz (nada se filtra).
+final huntMethodsOfProvider =
+    Provider<List<String>? Function(int formId, String? version)>((ref) {
+      final catalog = ref.watch(fakeBackendProvider).catalog;
+      return (formId, version) => catalog?.huntMethodsOf(formId, version);
+    });
+
 /// Se a forma pode ser alfa com a marca de origem (#362); sem um catálogo
 /// que diga quais formas podem ser alfa, sem restrição.
 final alphaAllowedProvider = Provider<bool Function(int formId, String? mark)>((
