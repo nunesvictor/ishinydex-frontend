@@ -83,6 +83,7 @@ ShortcutsSnapshot shortcutsSnapshot({
   required AppLocalizations l10n,
   HuntOdds? Function(ShinyHunt hunt)? oddsOf,
   String? Function(ShinyHunt hunt)? gameOf,
+  String? Function(ShinyHunt hunt)? methodOf,
 }) {
   String? odds(ShinyHunt h) {
     final odds = oddsOf?.call(h);
@@ -105,6 +106,7 @@ ShortcutsSnapshot shortcutsSnapshot({
       ),
   ];
   return ShortcutsSnapshot(
+    timer: shortcutTimer(hunts, gameOf: gameOf, methodOf: methodOf),
     locale: l10n.localeName,
     hunts: listed,
     defaultHunt: defaultShortcutHunt(
@@ -121,7 +123,34 @@ ShortcutsSnapshot shortcutsSnapshot({
       continueHunt: l10n.shortcutContinue,
       found: l10n.huntFound,
       hunts: l10n.huntsTitle,
+      timerSession: l10n.liveActivitySession,
+      timerSince: l10n.liveActivitySince,
+      stopTimer: l10n.liveActivityStop,
     ),
+  );
+}
+
+/// O cronômetro da Live Activity (#496): o da caçada ativa por tempo que
+/// corre (só um corre por vez; se houver dois, o que começou por último).
+ShortcutTimer? shortcutTimer(
+  List<ShinyHunt> hunts, {
+  String? Function(ShinyHunt hunt)? gameOf,
+  String? Function(ShinyHunt hunt)? methodOf,
+}) {
+  final running = [
+    for (final h in hunts)
+      if (!h.paused && h.timed && h.runningSince != null) h,
+  ]..sort((a, b) => b.runningSince!.compareTo(a.runningSince!));
+  final hunt = running.firstOrNull;
+  if (hunt == null) return null;
+  final session = hunt.runningSince!;
+  return (
+    id: hunt.id,
+    name: shortcutHuntName(hunt),
+    sprite: hunt.formRef?.spriteFor(shiny: true),
+    subtitle: [?gameOf?.call(hunt), ?methodOf?.call(hunt)].join(' · '),
+    since: session.subtract(Duration(seconds: hunt.accumulatedSeconds)),
+    session: session,
   );
 }
 
@@ -168,6 +197,19 @@ class ShortcutsController {
         } on AppFailure {
           // Não há a quem mostrar: o app pode nem estar na tela.
         }
+      }
+    }
+    // O botão de parar da Live Activity (#496): para no horário do toque,
+    // se o cronômetro ainda corre (pode ter parado noutro aparelho).
+    for (final stop in pending.stops) {
+      final hunt = (await _ref.read(shinyHuntsProvider.future))
+          .where((h) => h.id == stop.hunt && h.running)
+          .firstOrNull;
+      if (hunt == null) continue;
+      try {
+        await _ref.read(shinyHuntActionsProvider).stopTimer(hunt, at: stop.at);
+      } on AppFailure {
+        // Como nos +1: não há a quem mostrar.
       }
     }
     return pending.launch;

@@ -58,7 +58,8 @@ class _ShortcutsLifecycleState extends ConsumerState<ShortcutsLifecycle> {
     };
     if (id == null) return;
     final hunts = await ref.read(shinyHuntsProvider.future);
-    final hunt = shortcutHunts(hunts).where((h) => h.id == id).firstOrNull;
+    // Qualquer caçada ativa: a Live Activity (#496) abre as por tempo.
+    final hunt = hunts.where((h) => h.id == id && !h.paused).firstOrNull;
     // A lista chega primeiro: o foco e o cadastro abrem por cima dela.
     await WidgetsBinding.instance.endOfFrame;
     final context = router.routerDelegate.navigatorKey.currentContext;
@@ -89,6 +90,7 @@ class _ShortcutsLifecycleState extends ConsumerState<ShortcutsLifecycle> {
     if (_lifecycle != null) {
       final hunts = ref.watch(shinyHuntsProvider).value;
       final saves = ref.watch(savesProvider).value ?? const <Save>[];
+      final methods = ref.watch(shinyMethodsProvider)(null);
       if (hunts != null) {
         _publish(
           shortcutsSnapshot(
@@ -100,6 +102,11 @@ class _ShortcutsLifecycleState extends ConsumerState<ShortcutsLifecycle> {
             oddsOf: ref.watch(huntOddsProvider),
             gameOf: (hunt) =>
                 saves.where((s) => s.id == hunt.save).firstOrNull?.game,
+            methodOf: (hunt) =>
+                switch (methods.where((m) => m.id == hunt.method).firstOrNull) {
+                  final m? => context.catalogText(m.label, m.labels),
+                  null => null,
+                },
           ),
         );
       }

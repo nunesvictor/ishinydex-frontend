@@ -9,7 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/helpers.dart';
 
-ShortcutsSnapshot _snapshot() => const ShortcutsSnapshot(
+ShortcutsSnapshot _snapshot({ShortcutTimer? timer}) => ShortcutsSnapshot(
+  timer: timer,
   locale: 'pt',
   hunts: [
     (
@@ -24,7 +25,7 @@ ShortcutsSnapshot _snapshot() => const ShortcutsSnapshot(
     ),
   ],
   defaultHunt: 3,
-  cooldown: Duration(milliseconds: 500),
+  cooldown: const Duration(milliseconds: 500),
   vibrate: true,
   texts: (
     counted: '{name}: {count} {unit}',
@@ -33,6 +34,9 @@ ShortcutsSnapshot _snapshot() => const ShortcutsSnapshot(
     continueHunt: 'Continuar caçada',
     found: 'Encontrei!',
     hunts: 'Caçadas',
+    timerSession: 'nesta sessão',
+    timerSince: 'desde',
+    stopTimer: 'Parar o cronômetro',
   ),
 );
 
@@ -126,7 +130,30 @@ void main() {
         'continue': 'Continuar caçada',
         'found': 'Encontrei!',
         'hunts': 'Caçadas',
+        'timerSession': 'nesta sessão',
+        'timerSince': 'desde',
+        'stopTimer': 'Parar o cronômetro',
       },
+      'timer': null,
+    });
+    // O cronômetro da Live Activity (#496): os horários em segundos.
+    final timer = _snapshot(
+      timer: (
+        id: 9,
+        name: 'Type: Null',
+        sprite: null,
+        subtitle: 'Ultra Moon · Soft reset',
+        since: DateTime.fromMillisecondsSinceEpoch(1767096000500),
+        session: DateTime.fromMillisecondsSinceEpoch(1767096060000),
+      ),
+    ).toJson()['timer'];
+    expect(timer, {
+      'id': 9,
+      'name': 'Type: Null',
+      'sprite': null,
+      'subtitle': 'Ultra Moon · Soft reset',
+      'since': 1767096000.5,
+      'session': 1767096060,
     });
   });
 
@@ -188,6 +215,7 @@ void main() {
       expect(taken.deltas, isEmpty);
       expect(taken.launch, isNull);
       expect(taken.taps, isEmpty);
+      expect(taken.stops, isEmpty);
       expect(await none.changes.isEmpty, isTrue);
     });
 
@@ -206,6 +234,11 @@ void main() {
             [3, 1767096000.5, 1],
             [3, 1767096060, 1],
             ['x', 1, 1],
+          ],
+          // O botão de parar da Live Activity (#496).
+          'stops': [
+            [9, 1767096120],
+            ['x', 1],
           ],
         };
         messenger.setMockMethodCallHandler(channel, (call) async {
@@ -235,11 +268,15 @@ void main() {
             delta: 1,
           ),
         ]);
+        expect(first.stops, [
+          (hunt: 9, at: DateTime.fromMillisecondsSinceEpoch(1767096120000)),
+        ]);
         taken = null;
         final second = await native.take();
         expect(second.deltas, isEmpty);
         expect(second.launch, isNull);
         expect(second.taps, isEmpty);
+        expect(second.stops, isEmpty);
 
         final heard = expectLater(native.changes, emits(null));
         await messenger.handlePlatformMessage(

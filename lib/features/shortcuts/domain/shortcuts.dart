@@ -78,6 +78,25 @@ typedef PendingShortcuts = ({
   /// [deltas]. O que sobra em [deltas] (anotado por uma versão anterior)
   /// entra sem horário.
   List<ShortcutTap> taps,
+
+  /// O cronômetro parado pela Live Activity (#496), com o horário.
+  List<TimerStop> stops,
+});
+
+/// O botão de parar da Live Activity (#496): a caçada e quando.
+typedef TimerStop = ({int hunt, DateTime at});
+
+/// O cronômetro que corre, para a Live Activity (#496): a caçada por tempo,
+/// o começo da contagem (o agora menos o tempo somado antes, para o iOS
+/// contar o total sozinho) e o começo desta sessão. `subtitle` é o jogo e
+/// o método, como no cartão.
+typedef ShortcutTimer = ({
+  int id,
+  String name,
+  String? sprite,
+  String subtitle,
+  DateTime since,
+  DateTime session,
 });
 
 /// Um toque dos Atalhos ou do widget (#508).
@@ -117,6 +136,12 @@ typedef ShortcutTexts = ({
   String continueHunt,
   String found,
   String hunts,
+
+  /// Os da Live Activity (#496): "nesta sessão", "desde" e o rótulo do
+  /// botão de parar.
+  String timerSession,
+  String timerSince,
+  String stopTimer,
 });
 
 /// Tudo o que o lado nativo precisa para agir sem o app aberto.
@@ -128,6 +153,7 @@ class ShortcutsSnapshot {
     required this.cooldown,
     required this.vibrate,
     required this.texts,
+    this.timer,
   });
 
   /// O idioma do app (`pt_BR`), para o número sair no formato dele.
@@ -145,6 +171,9 @@ class ShortcutsSnapshot {
   final bool vibrate;
 
   final ShortcutTexts texts;
+
+  /// O cronômetro que corre, se há (#496).
+  final ShortcutTimer? timer;
 
   Map<String, Object?> toJson() => {
     'locale': locale,
@@ -171,6 +200,20 @@ class ShortcutsSnapshot {
       'continue': texts.continueHunt,
       'found': texts.found,
       'hunts': texts.hunts,
+      'timerSession': texts.timerSession,
+      'timerSince': texts.timerSince,
+      'stopTimer': texts.stopTimer,
+    },
+    'timer': switch (timer) {
+      final t? => {
+        'id': t.id,
+        'name': t.name,
+        'sprite': t.sprite,
+        'subtitle': t.subtitle,
+        'since': t.since.millisecondsSinceEpoch / 1000,
+        'session': t.session.millisecondsSinceEpoch / 1000,
+      },
+      null => null,
     },
   };
 }

@@ -144,6 +144,15 @@ class ShinyHuntActions {
     hunt.running ? hunt.stopped(_now) : hunt.copyWith(runningSince: _now),
   );
 
+  /// Para o cronômetro em [at] (o botão da Live Activity, #496); sem ele,
+  /// agora. Um horário antes do começo vale como o começo.
+  Future<ShinyHunt> stopTimer(ShinyHunt hunt, {DateTime? at}) {
+    final since = hunt.runningSince;
+    var when = at ?? _now;
+    if (since != null && when.isBefore(since)) when = since;
+    return save(hunt.stopped(when), at: when);
+  }
+
   /// Pausar: vai para Pausadas, com o cronômetro parado.
   Future<ShinyHunt> pause(ShinyHunt hunt) =>
       save(hunt.stopped(_now).copyWith(paused: true, pausedAt: _today));

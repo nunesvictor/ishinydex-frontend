@@ -30,15 +30,17 @@ extension ShortcutsStore {
     updateQuickActions()
     reloadWidgets()
     keepSprites(of: snapshot)
+    if #available(iOS 17.0, *) { HuntTimerActivities.sync(snapshot) }
   }
 
   /// Entrega as anotações ao app e as apaga.
   static func take() -> [String: Any] {
     let taken: [String: Any] = [
-      "deltas": deltas, "taps": taps, "launch": launch ?? NSNull(),
+      "deltas": deltas, "taps": taps, "launch": launch ?? NSNull(), "stops": stops,
     ]
     deltas = [:]
     taps = []
+    stops = []
     launch = nil
     return taken
   }
@@ -69,9 +71,9 @@ extension ShortcutsStore {
     guard let folder = spritesFolder else { return }
     let files = FileManager.default
     try? files.createDirectory(at: folder, withIntermediateDirectories: true)
-    let wanted = snapshot.hunts.compactMap { hunt in
-      hunt.sprite.flatMap { address in spriteFile(address).map { (address, $0) } }
-    }
+    // O da Live Activity (#496) também: a caçada por tempo não está em hunts.
+    let addresses = snapshot.hunts.compactMap(\.sprite) + [snapshot.timer?.sprite].compactMap { $0 }
+    let wanted = addresses.compactMap { address in spriteFile(address).map { (address, $0) } }
     let names = Set(wanted.map { $0.1.lastPathComponent })
     for old in (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
     where !names.contains(old.lastPathComponent) {
@@ -172,6 +174,12 @@ final class ShortcutsBridge: NSObject, FlutterSceneLifeCycleDelegate {
     let bridge = ShortcutsBridge(messenger: registrar.messenger())
     registrar.addSceneDelegate(bridge)
     shared = bridge
+    // O botão de parar da Live Activity (#496) roda no app: avisa o Dart.
+    if #available(iOS 17.0, *) {
+      NotificationCenter.default.addObserver(
+        forName: HuntTimerActivities.stopped, object: nil, queue: .main
+      ) { _ in bridge.notifyChanged() }
+    }
   }
 
   /// Avisa o Dart de que há anotações (com o app aberto, ele pega na hora).

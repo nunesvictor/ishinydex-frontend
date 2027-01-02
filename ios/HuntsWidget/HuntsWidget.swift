@@ -1,3 +1,4 @@
+import ActivityKit
 import AppIntents
 import SwiftUI
 import WidgetKit
@@ -335,7 +336,160 @@ struct HuntsWidget: Widget {
   }
 }
 
+// MARK: - A Live Activity do cronômetro (#496)
+
+/// As cores do mock: a atividade fica sobre fundo escuro nos dois temas.
+private enum TimerColors {
+  static let accent = Color(red: 1, green: 0.706, blue: 0.663)
+  static let onAccent = Color(red: 0.337, green: 0.118, blue: 0.086)
+  static let secondary = Color(red: 0.824, green: 0.776, blue: 0.769)
+  static let badge = Color(red: 0.227, green: 0.204, blue: 0.251)
+}
+
+/// O sprite da caçada (o app o deixa no App Group); sem ele, a inicial.
+struct TimerSprite: View {
+  let attributes: HuntTimerAttributes
+  let size: CGFloat
+
+  var body: some View {
+    ZStack {
+      Circle().fill(TimerColors.badge)
+      if let image = attributes.sprite.flatMap(ShortcutsStore.spriteFile).flatMap({
+        UIImage(contentsOfFile: $0.path)
+      }) {
+        Image(uiImage: image).resizable().scaledToFit().padding(2)
+      } else {
+        Text(String(attributes.name.prefix(1)))
+          .font(.system(size: size * 0.42, weight: .bold))
+          .foregroundStyle(TimerColors.accent)
+      }
+    }
+    .frame(width: size, height: size)
+    .accessibilityHidden(true)
+  }
+}
+
+/// Nome e "jogo · método".
+struct TimerTitle: View {
+  let attributes: HuntTimerAttributes
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 1) {
+      Text(attributes.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+      if !attributes.subtitle.isEmpty {
+        Text(attributes.subtitle).font(.system(size: 12)).foregroundStyle(TimerColors.secondary)
+          .lineLimit(1)
+      }
+    }
+  }
+}
+
+/// O total, que o iOS conta sozinho, e a sessão.
+struct TimerClock: View {
+  let context: ActivityViewContext<HuntTimerAttributes>
+  let size: CGFloat
+  var showStart = true
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(context.state.since, style: .timer)
+        .font(.system(size: size, weight: .bold)).monospacedDigit()
+        .foregroundStyle(TimerColors.accent).lineLimit(1)
+      session.font(.system(size: 12)).foregroundStyle(TimerColors.secondary).lineLimit(1)
+    }
+  }
+
+  private var session: Text {
+    let base =
+      Text("\(context.attributes.sessionText) ") + Text(context.state.session, style: .timer)
+    guard showStart else { return base }
+    return base + Text(" · \(context.attributes.sinceText) ")
+      + Text(context.state.session, style: .time)
+  }
+}
+
+/// Parar ali mesmo, sem abrir o app.
+struct StopTimerButton: View {
+  let attributes: HuntTimerAttributes
+  let size: CGFloat
+
+  var body: some View {
+    Button(intent: StopHuntTimerIntent(huntId: attributes.huntId)) {
+      Image(systemName: "pause.fill")
+        .font(.system(size: size * 0.36, weight: .bold))
+        .foregroundStyle(TimerColors.onAccent)
+        .frame(width: size, height: size)
+        .background(Circle().fill(TimerColors.accent))
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(Text(attributes.stopText))
+  }
+}
+
+struct HuntTimerLiveActivity: Widget {
+  var body: some WidgetConfiguration {
+    ActivityConfiguration(for: HuntTimerAttributes.self) { context in
+      // Tela bloqueada (e o banner, nos iPhones sem Dynamic Island).
+      VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 10) {
+          TimerSprite(attributes: context.attributes, size: 40)
+          TimerTitle(attributes: context.attributes)
+          Spacer(minLength: 0)
+          Text("iShinyDex").font(.system(size: 12)).foregroundStyle(TimerColors.secondary)
+        }
+        HStack(spacing: 12) {
+          TimerClock(context: context, size: 40)
+          Spacer(minLength: 0)
+          StopTimerButton(attributes: context.attributes, size: 56)
+        }
+      }
+      .padding(14)
+      .foregroundStyle(.white)
+      .activityBackgroundTint(Color(red: 0.078, green: 0.071, blue: 0.094).opacity(0.82))
+      .activitySystemActionForegroundColor(TimerColors.accent)
+      .widgetURL(Self.focus(context.attributes))
+    } dynamicIsland: { context in
+      DynamicIsland {
+        DynamicIslandExpandedRegion(.leading) {
+          TimerSprite(attributes: context.attributes, size: 44)
+        }
+        DynamicIslandExpandedRegion(.center) {
+          TimerTitle(attributes: context.attributes)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        DynamicIslandExpandedRegion(.bottom) {
+          HStack(spacing: 12) {
+            TimerClock(context: context, size: 32, showStart: false)
+            Spacer(minLength: 0)
+            StopTimerButton(attributes: context.attributes, size: 52)
+          }
+        }
+      } compactLeading: {
+        TimerSprite(attributes: context.attributes, size: 24)
+      } compactTrailing: {
+        Text(context.state.since, style: .timer)
+          .font(.system(size: 15, weight: .bold)).monospacedDigit()
+          .foregroundStyle(TimerColors.accent)
+          .multilineTextAlignment(.trailing)
+          .frame(maxWidth: 72)
+      } minimal: {
+        TimerSprite(attributes: context.attributes, size: 24)
+      }
+      .widgetURL(Self.focus(context.attributes))
+      .keylineTint(TimerColors.accent)
+    }
+  }
+
+  /// O toque fora do botão abre a caçada no modo foco.
+  static func focus(_ attributes: HuntTimerAttributes) -> URL {
+    URL(string: "ishinydex://focus/\(attributes.huntId)")!
+  }
+}
+
 @main
 struct HuntsWidgetBundle: WidgetBundle {
-  var body: some Widget { HuntsWidget() }
+  var body: some Widget {
+    HuntsWidget()
+    HuntTimerLiveActivity()
+  }
 }
