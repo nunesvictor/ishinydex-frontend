@@ -1273,5 +1273,8 @@
   "shortcutsNote": "O que um atalho conta entra nos seus dados (e no sync) na próxima vez que o app abrir.",
   "shortcutCounted": "{name}: {count} {unit}",
   "shortcutWait": "Rápido demais: o intervalo no +1 está ligado.",
-  "shortcutContinue": "Continuar caçada"
+  "shortcutContinue": "Continuar caçada",
+  "spotlightHuntOpen": "Caçada aberta: {count}",
+  "spotlightOwned": "Tenho o shiny",
+  "spotlightMissing": "Falta na PersonalDex"
 }

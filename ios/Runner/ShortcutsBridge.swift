@@ -187,7 +187,8 @@ final class ShortcutsBridge: NSObject, FlutterSceneLifeCycleDelegate {
     DispatchQueue.main.async { self.channel.invokeMethod("changed", arguments: nil) }
   }
 
-  /// O app aberto por uma ação rápida ou por um toque no widget.
+  /// O app aberto por uma ação rápida, por um toque no widget ou num
+  /// resultado do Spotlight (#501).
   func scene(
     _ scene: UIScene, willConnectTo session: UISceneSession,
     options connectionOptions: UIScene.ConnectionOptions?
@@ -195,6 +196,7 @@ final class ShortcutsBridge: NSObject, FlutterSceneLifeCycleDelegate {
     let launch =
       connectionOptions?.shortcutItem?.type
       ?? connectionOptions?.urlContexts.first.flatMap { ShortcutsStore.widgetLaunch(for: $0.url) }
+      ?? connectionOptions?.userActivities.lazy.compactMap(SpotlightBridge.launch(for:)).first
     guard let launch else { return false }
     ShortcutsStore.launch = launch
     notifyChanged()
@@ -206,6 +208,14 @@ final class ShortcutsBridge: NSObject, FlutterSceneLifeCycleDelegate {
     guard let launch = URLContexts.first.flatMap({ ShortcutsStore.widgetLaunch(for: $0.url) }) else {
       return false
     }
+    ShortcutsStore.launch = launch
+    notifyChanged()
+    return true
+  }
+
+  /// Um resultado do Spotlight com o app em segundo plano (#501).
+  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) -> Bool {
+    guard let launch = SpotlightBridge.launch(for: userActivity) else { return false }
     ShortcutsStore.launch = launch
     notifyChanged()
     return true

@@ -15,7 +15,8 @@ import 'package:flutter/foundation.dart';
 sealed class ShortcutLaunch {
   const ShortcutLaunch();
 
-  /// A anotação do lado nativo: `hunts`, `focus:<id>` ou `found:<id>`.
+  /// A anotação do lado nativo: `hunts`, `focus:<id>`, `found:<id>` ou
+  /// `form:<id>` (um resultado do Spotlight, #501).
   /// Outra coisa, nada.
   static ShortcutLaunch? parse(String? raw) {
     final [kind, ...rest] = (raw ?? '').split(':');
@@ -24,6 +25,7 @@ sealed class ShortcutLaunch {
       ('hunts', null) when rest.isEmpty => const OpenHunts(),
       ('focus', final int id) => OpenHuntFocus(id),
       ('found', final int id) => OpenHuntFound(id),
+      ('form', final int id) => OpenForm(id),
       _ => null,
     };
   }
@@ -52,6 +54,20 @@ final class OpenHuntFocus extends ShortcutLaunch {
 
   @override
   int get hashCode => huntId;
+}
+
+/// A forma [formId], tocada na busca do iPhone (#501): a caçada ativa
+/// dela no modo foco, se houver; senão, a forma no Pokédex.
+final class OpenForm extends ShortcutLaunch {
+  const OpenForm(this.formId);
+
+  final int formId;
+
+  @override
+  bool operator ==(Object other) => other is OpenForm && other.formId == formId;
+
+  @override
+  int get hashCode => formId;
 }
 
 /// O "Encontrei!" da caçada [huntId].

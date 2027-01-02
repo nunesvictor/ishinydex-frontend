@@ -29,5 +29,9 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BackgroundSyncBridge") {
       BackgroundSyncBridge.register(with: registrar)
     }
+    // A busca do iPhone (#501): SpotlightBridge.swift.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SpotlightBridge") {
+      SpotlightBridge.register(with: registrar)
+    }
   }
 }

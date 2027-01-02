@@ -1609,5 +1609,9 @@
   "shortcutCounted": "{name}: {count} {unit}",
   "@shortcutCounted": {"description": "Resposta da Siri e dos Atalhos (#494); o lado nativo troca os marcadores.", "placeholders": {"name": {"type": "String", "example": "Clamperl"}, "count": {"type": "String", "example": "2.101"}, "unit": {"type": "String", "example": "encontros"}}},
   "shortcutWait": "Too fast: the +1 interval is on.",
-  "shortcutContinue": "Continue hunt"
+  "shortcutContinue": "Continue hunt",
+  "spotlightHuntOpen": "Hunt open: {count}",
+  "@spotlightHuntOpen": {"description": "Spotlight result line: the open hunt of the form, with its count.", "placeholders": {"count": {"type": "String", "example": "842 encounters"}}},
+  "spotlightOwned": "I have the shiny",
+  "spotlightMissing": "Missing from the PersonalDex"
 }

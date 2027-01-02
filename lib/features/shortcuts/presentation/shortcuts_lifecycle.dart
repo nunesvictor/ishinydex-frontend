@@ -4,6 +4,9 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
 import 'package:ishinydex/core/router/app_router.dart';
+import 'package:ishinydex/features/catalog/catalog_providers.dart';
+import 'package:ishinydex/features/personal_dex/presentation/widgets/form_sheet.dart';
+import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
 import 'package:ishinydex/features/shiny_hunts/presentation/hunt_card.dart';
 import 'package:ishinydex/features/shiny_hunts/presentation/hunt_focus_page.dart';
 import 'package:ishinydex/features/shiny_hunts/shiny_hunt_providers.dart';
@@ -51,15 +54,35 @@ class _ShortcutsLifecycleState extends ConsumerState<ShortcutsLifecycle> {
   });
 
   Future<void> _open(ShortcutLaunch launch) async {
-    final router = ref.read(routerProvider)..go(Routes.hunts(active: true));
-    final id = switch (launch) {
-      OpenHuntFocus(:final huntId) || OpenHuntFound(:final huntId) => huntId,
+    final router = ref.read(routerProvider);
+    final matches = switch (launch) {
+      OpenHuntFocus(:final huntId) ||
+      OpenHuntFound(:final huntId) => (ShinyHunt h) => h.id == huntId,
+      OpenForm(:final formId) => (ShinyHunt h) => h.form == formId,
       OpenHunts() => null,
     };
-    if (id == null) return;
-    final hunts = await ref.read(shinyHuntsProvider.future);
     // Qualquer caçada ativa: a Live Activity (#496) abre as por tempo.
-    final hunt = hunts.where((h) => h.id == id && !h.paused).firstOrNull;
+    final hunt = matches == null
+        ? null
+        : (await ref.read(shinyHuntsProvider.future))
+              .where((h) => !h.paused && matches(h))
+              .firstOrNull;
+    // Uma forma sem caçada ativa (o Spotlight, #501): a espécie no
+    // Pokédex, com a ficha da forma por cima.
+    if (launch case OpenForm(:final formId) when hunt == null) {
+      final catalog = ref.read(catalogLoadProvider)?.catalog;
+      final species = catalog?.pokedexSpecies
+          .where((s) => s.forms.contains(formId))
+          .firstOrNull;
+      if (species == null) return;
+      router.go(Routes.pokedexSpecies(species.name));
+      await WidgetsBinding.instance.endOfFrame;
+      final context = router.routerDelegate.navigatorKey.currentContext;
+      if (context == null || !context.mounted) return;
+      unawaited(showFormSheet(context, catalog!.formRef(formId)));
+      return;
+    }
+    router.go(Routes.hunts(active: true));
     // A lista chega primeiro: o foco e o cadastro abrem por cima dela.
     await WidgetsBinding.instance.endOfFrame;
     final context = router.routerDelegate.navigatorKey.currentContext;
