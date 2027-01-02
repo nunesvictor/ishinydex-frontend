@@ -341,6 +341,15 @@ O widget é uma extensão WidgetKit em Swift (`ios/HuntsWidget/`), um alvo próp
 - **Redesenhar:** o app pede (`WidgetCenter.reloadAllTimelines`) quando a cópia muda; depois de um +1 do widget, o iOS redesenha sozinho.
 - **O alvo no Xcode:** criado com o `xcodeproj` (Ruby), como os arquivos Swift. Ele é iOS 17 (o app continua iOS 15). A cópia da extensão para `PlugIns` fica antes do "Thin Binary" do Flutter; depois dele, o Xcode acusa um ciclo.
 
+### Cronômetro na tela bloqueada e na Dynamic Island (#496)
+Só nas caçadas por tempo, por decisão do usuário: nas de toque, a pessoa está com o modo foco aberto. É uma Live Activity (ActivityKit) desenhada pela mesma extensão do widget (`HuntTimerLiveActivity`, em `HuntsWidget.swift`).
+- **Começa e termina com o cronômetro:** o Dart põe o cronômetro que corre na cópia dos Atalhos (`ShortcutsSnapshot.timer`, montado por `shortcutTimer`). Ao receber a cópia, o Swift (`HuntTimerActivities.sync`, em `Shared/HuntTimerActivity.swift`) começa, mantém ou encerra a atividade. Vale para qualquer jeito de começar ou parar: o cartão, o modo foco, "Encontrei!", Pausar ou outro aparelho pelo sync. Como a cópia chega com o app na frente, é aí que a atividade começa, como o iOS exige.
+- **O relógio corre pelo iOS:** `Text(data, style: .timer)`, sem o app atualizar nada e sem push de servidor. A cópia manda o começo da contagem total (o começo da sessão menos o tempo somado antes) e o começo da sessão.
+- **Parar ali mesmo:** o botão é um `LiveActivityIntent` (iOS 17), que roda no processo do app sem abri-lo. Ele anota a parada com o horário (`stops`, no App Group), encerra a atividade e avisa o Dart, se o app está rodando. O Dart aplica a parada quando pega as anotações (`ShortcutsController.drain` → `stopTimer`), e o registro das sessões fica com o horário do toque.
+  - O app guarda a sessão parada (`stoppedSession`). Assim, uma cópia antiga que chegue antes de o Dart aplicar a parada não recomeça a atividade.
+- **Tocar fora do botão** abre `ishinydex://focus/<id>`, o modo foco da caçada.
+- **Limites do iOS:** a atividade dura até 8 h ativa e 12 h na tela bloqueada. Depois disso o iOS a encerra, mas o cronômetro da caçada segue correndo no app. O `Info.plist` tem `NSSupportsLiveActivities`, e a pessoa pode desligar as Live Activities em Ajustes do iPhone.
+
 ## Ícone do app
 
 O ícone (identidade C · Clássico, #162: brilho vermelho de 4 pontas e um

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ishinydex/core/network/app_failure.dart';
 import 'package:ishinydex/fake/fake_backend.dart';
+import 'package:ishinydex/features/catalog/domain/catalog.dart';
 import 'package:ishinydex/features/shiny_hunts/data/hunt_cooldown_storage.dart';
 import 'package:ishinydex/features/shiny_hunts/data/last_hunt_storage.dart';
 import 'package:ishinydex/features/shiny_hunts/domain/models.dart';
@@ -51,18 +52,25 @@ void main() {
   Future<int> countOf(int id) async =>
       (await backend.fetchShinyHunts()).firstWhere((h) => h.id == id).count;
 
-  Future<void> pump(WidgetTester tester, {Size size = expandedSize}) =>
-      pumpFullApp(
-        tester,
-        size: size,
-        backend: backend,
-        overrides: [
-          nativeShortcutsProvider.overrideWithValue(native),
-          shortcutsStorageProvider.overrideWithValue(storage),
-          lastHuntStorageProvider.overrideWithValue(last),
-          openLinkProvider.overrideWithValue(links.add),
-        ],
-      );
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = expandedSize,
+    List<ShinyMethod> methods = const [],
+  }) => pumpFullApp(
+    tester,
+    size: size,
+    backend: backend,
+    overrides: [
+      nativeShortcutsProvider.overrideWithValue(native),
+      shortcutsStorageProvider.overrideWithValue(storage),
+      lastHuntStorageProvider.overrideWithValue(last),
+      openLinkProvider.overrideWithValue(links.add),
+      if (methods.isNotEmpty)
+        shinyMethodsProvider.overrideWithValue(
+          (_, {fromGo = false, formId}) => methods,
+        ),
+    ],
+  );
 
   group('a cópia e as anotações (#494)', () {
     testWidgets('os toques entram no horário deles; a sobra, agora (#508)', (
@@ -243,6 +251,153 @@ void main() {
       expect(snapshot.texts.wait, 'Too fast: the +1 interval is on.');
       expect(snapshot.texts.noHunt, 'No hunt in progress');
       expect(snapshot.texts.hunts, 'Hunts');
+      expect(snapshot.texts.timerSession, 'this session');
+      expect(snapshot.texts.timerSince, 'since');
+      expect(snapshot.texts.stopTimer, 'Stop the timer');
+      expect(snapshot.timer, isNull);
+    });
+  });
+
+  group('o cronômetro na Live Activity (#496)', () {
+    testWidgets('o que corre vai na cópia, com o jogo e o método', (
+      tester,
+    ) async {
+      final ot = backend.addTrainer(
+        name: 'Ash',
+        trainerId: '1',
+        version: 'scarlet',
+      );
+      final save = await backend.createSave(trainerId: ot);
+      final session = DateTime.now().subtract(const Duration(minutes: 30));
+      final timed = await backend.saveShinyHunt(
+        ShinyHunt(
+          id: 0,
+          form: 1,
+          unit: 'hours',
+          save: save.id,
+          method: 'random',
+          accumulatedSeconds: 3600,
+          runningSince: session,
+        ),
+      );
+      await pump(
+        tester,
+        methods: const [
+          ShinyMethod(
+            id: 'random',
+            label: 'Random encounters',
+            units: ['encounters'],
+            versions: {},
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      final timer = native.published.last.timer!;
+      expect(timer.id, timed.id);
+      expect(timer.subtitle, '${save.game} · Random encounters');
+      expect(timer.sprite, contains('shiny'));
+      expect(timer.session, session);
+      expect(timer.since, session.subtract(const Duration(hours: 1)));
+      expect(native.published.last.texts.stopTimer, 'Parar o cronômetro');
+    });
+
+    test('só a por tempo ativa que corre; de duas, a mais recente', () {
+      final now = DateTime(2027, 1, 2, 8);
+      final timer = shortcutTimer([
+        ShinyHunt(id: 1, form: 1, unit: 'hours', runningSince: now),
+        ShinyHunt(
+          id: 2,
+          form: 2,
+          unit: 'hours',
+          runningSince: now.add(const Duration(minutes: 1)),
+        ),
+        ShinyHunt(
+          id: 3,
+          form: 3,
+          unit: 'hours',
+          paused: true,
+          runningSince: now.add(const Duration(minutes: 2)),
+        ),
+        ShinyHunt(id: 4, form: 4, runningSince: now),
+        const ShinyHunt(id: 5, form: 5, unit: 'hours'),
+      ]);
+      expect(timer?.id, 2);
+      expect(timer?.subtitle, isEmpty);
+      expect(shortcutTimer(const [ShinyHunt(id: 1, form: 1)]), isNull);
+    });
+
+    testWidgets('o botão de parar: para no horário do toque', (tester) async {
+      final session = DateTime.now().subtract(const Duration(hours: 1));
+      final timed = await backend.saveShinyHunt(
+        ShinyHunt(id: 0, form: 1, unit: 'hours', runningSince: session),
+      );
+      final stopped = await hunt(4, unit: 'hours');
+      native.stops = [
+        (hunt: timed.id, at: session.add(const Duration(minutes: 10))),
+        (hunt: stopped.id, at: session),
+        (hunt: 999, at: session),
+      ];
+      await pump(tester);
+      await tester.pumpAndSettle();
+
+      final saved = (await backend.fetchShinyHunts()).firstWhere(
+        (h) => h.id == timed.id,
+      );
+      expect(saved.running, isFalse);
+      expect(saved.accumulatedSeconds, 600);
+      expect(native.published.last.timer, isNull);
+    });
+
+    test('parar antes do começo vale o começo; sem horário, agora', () async {
+      final container = createContainer(
+        overrides: [
+          huntCooldownStorageProvider.overrideWithValue(
+            InMemoryHuntCooldownStorage(),
+          ),
+          lastHuntStorageProvider.overrideWithValue(InMemoryLastHuntStorage()),
+        ],
+      );
+      final actions = container.read(shinyHuntActionsProvider);
+      final session = DateTime.now().subtract(const Duration(minutes: 5));
+      final timed = await actions.save(
+        ShinyHunt(id: 0, form: 1, unit: 'hours', runningSince: session),
+      );
+      final early = await actions.stopTimer(
+        timed,
+        at: session.subtract(const Duration(hours: 1)),
+      );
+      expect(early.accumulatedSeconds, 0);
+      final now = await actions.stopTimer(
+        await actions.save(early.copyWith(runningSince: session)),
+      );
+      expect(now.accumulatedSeconds, greaterThanOrEqualTo(300));
+    });
+
+    test('parada que não grava fica de fora', () async {
+      final native = FakeNativeShortcuts()
+        ..stops = [(hunt: 1, at: DateTime(2027))];
+      final container = createContainer(
+        overrides: [
+          shinyHuntRepositoryProvider.overrideWithValue(_Refusing()),
+          nativeShortcutsProvider.overrideWithValue(native),
+          huntCooldownStorageProvider.overrideWithValue(
+            InMemoryHuntCooldownStorage(),
+          ),
+          lastHuntStorageProvider.overrideWithValue(InMemoryLastHuntStorage()),
+          shinyHuntsProvider.overrideWith(
+            (ref) async => [
+              ShinyHunt(
+                id: 1,
+                form: 1,
+                unit: 'hours',
+                runningSince: DateTime(2026),
+              ),
+            ],
+          ),
+        ],
+      );
+      expect(await container.read(shortcutsControllerProvider).drain(), isNull);
     });
   });
 
@@ -257,6 +412,17 @@ void main() {
       await pump(tester, size: compactSize);
       expect(find.byType(HuntFocusPage), findsOne);
       expect(native.published.last.defaultHunt, b.id);
+    });
+
+    testWidgets('o toque na Live Activity: o foco da caçada por tempo (#496)', (
+      tester,
+    ) async {
+      final timed = await backend.saveShinyHunt(
+        ShinyHunt(id: 0, form: 1, unit: 'hours', runningSince: DateTime.now()),
+      );
+      native.launch = OpenHuntFocus(timed.id);
+      await pump(tester, size: compactSize);
+      expect(find.byType(HuntFocusPage), findsOne);
     });
 
     testWidgets('com o modo foco aberto, o widget não empilha outro', (

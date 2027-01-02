@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		1C04229BEEF2BA90C395AC29 /* HuntsShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46709671056C77A15B0D251B /* HuntsShared.swift */; };
+		B5C0A7E22F1E4A0B00D5E600 /* HuntTimerActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5C0A7E12F1E4A0B00D5E600 /* HuntTimerActivity.swift */; };
+		B5C0A7E32F1E4A0B00D5E600 /* HuntTimerActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5C0A7E12F1E4A0B00D5E600 /* HuntTimerActivity.swift */; };
 		1E7F26CC8C1559C06ADFEB7F /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 988CA7535F08C96AD7DE6769 /* Localizable.strings */; };
 		2F3DDAE4F28570CD13DCDC91 /* HuntsWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 08107E6818F425F7AE366739 /* HuntsWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
@@ -81,6 +83,7 @@
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
 		46709671056C77A15B0D251B /* HuntsShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HuntsShared.swift; sourceTree = "<group>"; };
+		B5C0A7E12F1E4A0B00D5E600 /* HuntTimerActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HuntTimerActivity.swift; sourceTree = "<group>"; };
 		506E4C4BBFA901D832FA0A08 /* Runner.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		6A27C75FA565439EBC7D3706 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -141,6 +144,7 @@
 			isa = PBXGroup;
 			children = (
 				46709671056C77A15B0D251B /* HuntsShared.swift */,
+				B5C0A7E12F1E4A0B00D5E600 /* HuntTimerActivity.swift */,
 			);
 			name = Shared;
 			path = Shared;
@@ -414,6 +418,7 @@
 			files = (
 				C4AFD494DDA5BE7458015354 /* HuntsWidget.swift in Sources */,
 				51D6F3CBA7B223594175182D /* HuntsShared.swift in Sources */,
+				B5C0A7E22F1E4A0B00D5E600 /* HuntTimerActivity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -429,6 +434,7 @@
 				41E56FD1292B7167E0AC17B7 /* LoginBridge.swift in Sources */,
 				B5C0A7D12F1E4A0B00D5E500 /* BackgroundSyncBridge.swift in Sources */,
 				1C04229BEEF2BA90C395AC29 /* HuntsShared.swift in Sources */,
+				B5C0A7E32F1E4A0B00D5E600 /* HuntTimerActivity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

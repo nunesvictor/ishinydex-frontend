@@ -10,6 +10,7 @@ class FakeNativeShortcuts implements NativeShortcuts {
   Map<int, int> deltas = {};
   ShortcutLaunch? launch;
   List<ShortcutTap> taps = [];
+  List<TimerStop> stops = [];
   final _changes = StreamController<void>.broadcast();
   int takes = 0;
 
@@ -23,9 +24,10 @@ class FakeNativeShortcuts implements NativeShortcuts {
   @override
   Future<PendingShortcuts> take() async {
     takes++;
-    final taken = (deltas: deltas, launch: launch, taps: taps);
+    final taken = (deltas: deltas, launch: launch, taps: taps, stops: stops);
     deltas = {};
     taps = [];
+    stops = [];
     launch = null;
     return taken;
   }

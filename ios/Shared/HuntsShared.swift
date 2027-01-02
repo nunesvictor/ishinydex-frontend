@@ -48,9 +48,13 @@ struct ShortcutTexts: Codable {
   let continueHunt: String
   let found: String
   let hunts: String
+  /// Os da Live Activity (#496); faltam numa cópia de uma versão anterior.
+  var timerSession: String?
+  var timerSince: String?
+  var stopTimer: String?
 
   enum CodingKeys: String, CodingKey {
-    case counted, noHunt, wait, found, hunts
+    case counted, noHunt, wait, found, hunts, timerSession, timerSince, stopTimer
     case continueHunt = "continue"
   }
 }
@@ -63,6 +67,20 @@ struct ShortcutSnapshot: Codable {
   let vibrate: Bool
   var hunts: [ShortcutHunt]
   let texts: ShortcutTexts
+  /// O cronômetro que corre, para a Live Activity (#496).
+  var timer: ShortcutTimer?
+}
+
+/// O cronômetro de uma caçada por tempo (#496). Os horários em segundos
+/// desde 1970: [since] é o começo da contagem total, [session] o desta
+/// sessão.
+struct ShortcutTimer: Codable {
+  let id: Int
+  let name: String
+  var sprite: String?
+  let subtitle: String
+  let since: Double
+  let session: Double
 }
 
 /// O resultado de um +1 (ou −1): o que a Siri diz, se a contagem mudou e se
@@ -85,6 +103,8 @@ enum ShortcutsStore {
   private static let launchKey = "shortcuts.launch"
   private static let lastTapKey = "shortcuts.lastTap"
   private static let tapsKey = "shortcuts.taps"
+  private static let stopsKey = "shortcuts.stops"
+  private static let stoppedSessionKey = "shortcuts.stoppedSession"
 
   static var snapshot: ShortcutSnapshot? {
     get {
@@ -108,6 +128,19 @@ enum ShortcutsStore {
   static var taps: [[Double]] {
     get { defaults.array(forKey: tapsKey) as? [[Double]] ?? [] }
     set { defaults.set(newValue, forKey: tapsKey) }
+  }
+
+  /// As paradas do cronômetro pela Live Activity (#496): [id, segundos
+  /// desde 1970].
+  static var stops: [[Double]] {
+    get { defaults.array(forKey: stopsKey) as? [[Double]] ?? [] }
+    set { defaults.set(newValue, forKey: stopsKey) }
+  }
+
+  /// O começo da sessão parada pela Live Activity, para não a recomeçar.
+  static var stoppedSession: Double? {
+    get { defaults.object(forKey: stoppedSessionKey) as? Double }
+    set { defaults.set(newValue, forKey: stoppedSessionKey) }
   }
 
   /// O que abrir: "hunts", "focus:<id>" ou "found:<id>".
