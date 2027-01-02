@@ -31,6 +31,7 @@ extension ProblemText on AppLocalizations {
     ChampionsHomeOnlyProblem() => problemChampionsHomeOnly,
     ChampionsNoReleaseProblem() => problemChampionsNoRelease,
     UnknownHuntMethodProblem() => problemUnknownHuntMethod,
+    MethodNotForFormProblem() => problemMethodNotForForm,
     HuntCountNotPositiveProblem() => problemHuntCountNotPositive,
     HuntUnitNotOfMethodProblem() => problemHuntUnitNotOfMethod,
     HuntStartAfterCaptureProblem() => problemHuntStartAfterCapture,

@@ -31,6 +31,7 @@ const _all = <Problem>[
   Problem.championsHomeOnly(),
   Problem.championsNoRelease(),
   Problem.unknownHuntMethod(),
+  Problem.methodNotForForm(),
   Problem.huntCountNotPositive(),
   Problem.huntUnitNotOfMethod(),
   Problem.huntStartAfterCapture(),

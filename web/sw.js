@@ -11,7 +11,8 @@
 // - Os golpes (catalog/moves-AAAA.MM.DD.json, #36): cache primeiro, num
 //   cache próprio que sobrevive às versões do app. O nome leva a versão do
 //   catálogo, então o conteúdo nunca muda: só um catálogo novo baixa de novo,
-//   e guardar o novo apaga o anterior.
+//   e guardar o novo apaga o anterior. Os encontros do guia "Como caçar"
+//   (catalog/encounters-AAAA.MM.DD.json, #476): idem, noutro cache.
 // - Sprites (raw do PokeAPI/sprites, com CORS): cache primeiro, num cache
 //   que sobrevive às versões do app.
 // - Fontes dos caracteres que a Roboto não tem (✓, ♂, ♀...), que o Flutter
@@ -25,6 +26,7 @@
 const VERSION = '__BUILD_VERSION__';
 const APP_CACHE = `ishinydex-app-${VERSION}`;
 const MOVES_CACHE = 'ishinydex-moves';
+const ENCOUNTERS_CACHE = 'ishinydex-encounters';
 const SPRITES_CACHE = 'ishinydex-sprites';
 const SPRITES_HOST = 'raw.githubusercontent.com';
 const FONTS_CACHE = 'ishinydex-fonts';
@@ -89,7 +91,11 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (/\/catalog\/moves-[^/]+\.json$/.test(url.pathname)) {
-    event.respondWith(movesFirst(request));
+    event.respondWith(catalogFileFirst(MOVES_CACHE, request));
+    return;
+  }
+  if (/\/catalog\/encounters-[^/]+\.json$/.test(url.pathname)) {
+    event.respondWith(catalogFileFirst(ENCOUNTERS_CACHE, request));
     return;
   }
 
@@ -121,8 +127,9 @@ async function cacheFirst(name, request) {
   return response;
 }
 
-async function movesFirst(request) {
-  const cache = await caches.open(MOVES_CACHE);
+// Um arquivo do catálogo com a versão no nome (os golpes, os encontros).
+async function catalogFileFirst(name, request) {
+  const cache = await caches.open(name);
   const hit = await cache.match(request);
   if (hit) return hit;
   const response = await fetch(request);

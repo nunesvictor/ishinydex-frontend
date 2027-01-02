@@ -3697,6 +3697,21 @@ class FakeBackend
         'runningSince': [Problem.timerRunning()],
       });
     }
+    // Só os métodos que valem para a forma no jogo (#476), ao escolher: uma
+    // caçada antiga com um método que deixou de valer continua como está.
+    final old = _hunts[hunt.id];
+    if ((hunt.method, hunt.save) case (final method?, final save?)
+        when old?.method != method || old?.save != save) {
+      final allowed = catalog?.huntMethodsOf(
+        hunt.form,
+        _saves[save]!.trainer.version,
+      );
+      if (allowed != null && !allowed.contains(method)) {
+        throw const ValidationFailure({
+          'method': [Problem.methodNotForForm()],
+        });
+      }
+    }
     // O objetivo é uma evolução da forma caçada (#315); igual a ela, nada.
     final goal = hunt.goal == hunt.form ? null : hunt.goal;
     if (goal != null && !_evolvesInto(hunt.form, goal)) {

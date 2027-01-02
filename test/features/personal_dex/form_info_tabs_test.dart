@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ishinydex/core/l10n/l10n.dart';
 import 'package:ishinydex/core/network/app_failure.dart';
 import 'package:ishinydex/core/widgets/game_icon.dart';
+import 'package:ishinydex/features/hunt_guide/presentation/how_to_hunt_tab.dart';
 import 'package:ishinydex/features/moves/presentation/moves_tab.dart';
 import 'package:ishinydex/features/personal_dex/domain/models.dart';
 import 'package:ishinydex/features/personal_dex/presentation/widgets/base_stats_chart.dart';
@@ -595,6 +596,37 @@ void main() {
       findsOneWidget,
     );
   });
+
+  for (final size in [compactSize, expandedSize]) {
+    testWidgets('a aba Caçar (#476), com o jogo do espécime ($size)', (
+      tester,
+    ) async {
+      await pumpWidgetApp(
+        tester,
+        size: size,
+        const SingleChildScrollView(
+          child: FormInfoTabs(formId: 1, gameHint: 'scarlet'),
+        ),
+        overrides: [
+          specimenRepositoryProvider.overrideWithValue(
+            MockSpecimenRepository(),
+          ),
+        ],
+      );
+      await tester.tap(find.text('Caçar'));
+      await tester.pumpAndSettle();
+      final tab = tester.widget<HowToHuntTab>(find.byType(HowToHuntTab));
+      expect((tab.formId, tab.gameHint), (1, 'scarlet'));
+      // Sem catálogo (a demonstração fixa), nenhum método conhecido.
+      expect(
+        find.text(
+          'Sem métodos de caça conhecidos para esta forma nos jogos do '
+          'catálogo.',
+        ),
+        findsOneWidget,
+      );
+    });
+  }
 
   group('FormInfoTabs: cartão de status e campos', () {
     late MockSpecimenRepository repository;
